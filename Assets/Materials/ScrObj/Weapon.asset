@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 0}
+  m_Name: Weapon
+  m_EditorClassIdentifier: Assembly-CSharp::Weapon
+  weaponName: 
+  damage: 3
+  range:
+  - 3
+  - 10
+  accuracy: 0.8
+  debuf: 0.05
+  turn: 0
+  numberOfAttacks: 0
+  weaponPower: 00000000
+  weaponType: 0
