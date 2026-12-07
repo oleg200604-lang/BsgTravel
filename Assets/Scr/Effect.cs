@@ -12,7 +12,7 @@ public enum EffectTime
 }
 public enum EffectType
 {
-    none, accuracy, speed, evasion, stun, stunImmunity, reaction, boost, overload, crit, heal
+    none, accuracy, speed, evasion, stun, stunImmunity, reaction, boost, overload, crit, heal, provoked
 }
 [System.Serializable]
 public class Effect

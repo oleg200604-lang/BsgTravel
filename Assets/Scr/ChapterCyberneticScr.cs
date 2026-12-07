@@ -10,18 +10,43 @@ using UnityEditor;
 [RequireComponent(typeof(ChapterScr))]
 public class ChapterCyberneticScr : MonoBehaviour
 {
-     private ChapterScr chaper;
+    private ChapterScr chaper;
     private void Start()
     {
         chaper = GetComponent<ChapterScr>();
     }
 
-    public void NewTurn()
+    public void ActionCybernetic(ChapterScr chapters, int index)
     {
-        for (int i = chaper.cybernetics.cyberneticsitems.Count - 1; i >= 0; i--)
+        if (index >= 0 && index < chapters.cybernetics.cyberneticsitems.Count)
         {
-            if (chaper.cybernetics.cyberneticsitems[i].cyberneticsType == CyberneticsType.passive)
+            CyberneticsItem cybernatic = chapters.cybernetics.cyberneticsitems[index];
+
+            switch (cybernatic.cyberneticsType)
             {
+                case CyberneticsType.passive:
+                    chaper.stateBonus.speed += cybernatic.cybernaticState.speed;
+                    chaper.stateBonus.precision += cybernatic.cybernaticState.precision;
+                    break;
+
+                case CyberneticsType.action:
+                    chaper.AddEffect(cybernatic.effect);
+                    break;
+
+                case CyberneticsType.attack:
+
+                    break;
+
+                case CyberneticsType.support:
+                    switch (cybernatic.targetType)
+                    {
+                        case TargetType.self:
+                            chapters.effects.Add(cybernatic.effect);
+                            break;
+                        case TargetType.ally:
+                            break;
+                    }
+                    break;
 
             }
         }
@@ -46,35 +71,7 @@ public class CyberneticsItem : ScriptableObject
     public State cybernaticState;
     public TargetType targetType;
     public float range;
-    public void ApplyEffect(ChapterScr chapter)
-    {
-        switch (cyberneticsType)
-        {
-            case CyberneticsType.passive:
-                chapter.stateBonus.speed += cybernaticState.speed;
-                chapter.stateBonus.precision += cybernaticState.precision;
-                break;
-
-            case CyberneticsType.action:
-                chapter.effects.Add(effect);
-                break;
-
-            case CyberneticsType.attack:
-
-                break;
-
-            case CyberneticsType.support:
-                switch (targetType)
-                {
-                    case TargetType.self:
-                        chapter.effects.Add(effect);
-                        break;
-                    case TargetType.ally:
-                        break;
-                }
-                break;
-        }
-    }
+    
 
 }
 
@@ -160,6 +157,7 @@ public class CyberneticEditor : Editor
                         EditorGUILayout.PropertyField(effect, true);
                         EditorGUILayout.PropertyField(range);
                         break;
+
                     case TargetType.enemy:
                         EditorGUILayout.PropertyField(heating);
                         EditorGUILayout.PropertyField(heatingMax);
@@ -168,6 +166,7 @@ public class CyberneticEditor : Editor
                         EditorGUILayout.PropertyField(effect, true);
                         EditorGUILayout.PropertyField(range);
                         break;
+
                     case TargetType.area:
                         EditorGUILayout.PropertyField(heating);
                         EditorGUILayout.PropertyField(heatingMax);
@@ -179,9 +178,7 @@ public class CyberneticEditor : Editor
                 }
                 break;
 
-
         }
-
         serializedObject.ApplyModifiedProperties();
     }
 }

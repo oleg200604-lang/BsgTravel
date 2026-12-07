@@ -24,3 +24,11 @@ MonoBehaviour:
     effectType: 0
     effectTimer: 0
     effectPower: 0
+  cybernaticState:
+    speed: 0
+    health: 0
+    precision: 0
+    initiative: 0
+    level: 0
+  targetType: 0
+  range: 0
