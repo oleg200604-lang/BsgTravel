@@ -11,4 +11,9 @@ public class TeamScr : MonoBehaviour
     {
         selectedChapterIndex = index;
     }
+
+    public void NextTurn()
+    {
+
+    }
 }

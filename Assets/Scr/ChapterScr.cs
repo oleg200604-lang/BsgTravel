@@ -7,7 +7,7 @@ public class ChapterScr : MonoBehaviour
     public State stateBonus;
     public Weapon weapon;
     public List<Effect> effects;
-    public List<Cybernetics> cybernetics;
+    public Cybernetics cybernetics;
     public int health;
     public int initiative;
     public bool isStan;
@@ -176,6 +176,7 @@ public class ChapterScr : MonoBehaviour
         }
 
     }
+
 
     public void TickEffects(EffectTime effectTime)
     {

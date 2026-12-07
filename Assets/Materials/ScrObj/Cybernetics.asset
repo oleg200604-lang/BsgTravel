@@ -17,7 +17,7 @@ MonoBehaviour:
   heatingMax: 0
   cooling: 0
   electricity: 0
-  cyberneticsType: 4
+  cyberneticsType: 0
   weapon: {fileID: 0}
   effect:
     effectTime: 0

@@ -11,11 +11,20 @@ using UnityEditor;
 public class ChapterCyberneticScr : MonoBehaviour
 {
      private ChapterScr chaper;
-    private List<Cybernetics> cybernetics;
     private void Start()
     {
         chaper = GetComponent<ChapterScr>();
-        cybernetics = chaper.cybernetics;
+    }
+
+    public void NewTurn()
+    {
+        for (int i = chaper.cybernetics.cyberneticsitems.Count - 1; i >= 0; i--)
+        {
+            if (chaper.cybernetics.cyberneticsitems[i].cyberneticsType == CyberneticsType.passive)
+            {
+
+            }
+        }
     }
 }
 
@@ -34,6 +43,38 @@ public class CyberneticsItem : ScriptableObject
     public CyberneticsType cyberneticsType;
     public Weapon weapon;
     public Effect effect;
+    public State cybernaticState;
+    public TargetType targetType;
+    public float range;
+    public void ApplyEffect(ChapterScr chapter)
+    {
+        switch (cyberneticsType)
+        {
+            case CyberneticsType.passive:
+                chapter.stateBonus.speed += cybernaticState.speed;
+                chapter.stateBonus.precision += cybernaticState.precision;
+                break;
+
+            case CyberneticsType.action:
+                chapter.effects.Add(effect);
+                break;
+
+            case CyberneticsType.attack:
+
+                break;
+
+            case CyberneticsType.support:
+                switch (targetType)
+                {
+                    case TargetType.self:
+                        chapter.effects.Add(effect);
+                        break;
+                    case TargetType.ally:
+                        break;
+                }
+                break;
+        }
+    }
 
 }
 
@@ -52,17 +93,93 @@ public class CyberneticEditor : Editor
 
         SerializedProperty weapon = serializedObject.FindProperty("weapon");
 
+        SerializedProperty heating = serializedObject.FindProperty("heating");
+
+        SerializedProperty heatingMax = serializedObject.FindProperty("heatingMax");
+
+        SerializedProperty cooling = serializedObject.FindProperty("cooling");
+
+        SerializedProperty electricity = serializedObject.FindProperty("electricity");
+
+        SerializedProperty cybernaticState = serializedObject.FindProperty("cybernaticState");
+
+        SerializedProperty targetType = serializedObject.FindProperty("targetType");
+
+        SerializedProperty range = serializedObject.FindProperty("range");
+
         EditorGUILayout.PropertyField(type);
 
         switch ((CyberneticsType)type.enumValueIndex)
         {
+            case CyberneticsType.none:
+                break;
+
+            case CyberneticsType.passive:
+                EditorGUILayout.PropertyField(heating);
+                EditorGUILayout.PropertyField(heatingMax);
+                EditorGUILayout.PropertyField(cooling);
+                EditorGUILayout.PropertyField(electricity);
+                EditorGUILayout.PropertyField(cybernaticState);
+                break;
+
             case CyberneticsType.action:
+                EditorGUILayout.PropertyField(heating);
+                EditorGUILayout.PropertyField(heatingMax);
+                EditorGUILayout.PropertyField(cooling);
+                EditorGUILayout.PropertyField(electricity);
+                EditorGUILayout.PropertyField(cybernaticState);
+
                 EditorGUILayout.PropertyField(effect, true);
                 break;
 
             case CyberneticsType.attack:
+                EditorGUILayout.PropertyField(heating);
+                EditorGUILayout.PropertyField(heatingMax);
+                EditorGUILayout.PropertyField(cooling);
+                EditorGUILayout.PropertyField(electricity);
+
                 EditorGUILayout.PropertyField(weapon, true);
                 break;
+
+            case CyberneticsType.support:
+                switch ((TargetType)targetType.enumValueIndex)
+                {
+                    case TargetType.self:
+                        EditorGUILayout.PropertyField(heating);
+                        EditorGUILayout.PropertyField(heatingMax);
+                        EditorGUILayout.PropertyField(cooling);
+                        EditorGUILayout.PropertyField(electricity);
+                        EditorGUILayout.PropertyField(effect, true);
+                        break;
+
+                    case TargetType.ally:
+                        EditorGUILayout.PropertyField(heating);
+                        EditorGUILayout.PropertyField(heatingMax);
+                        EditorGUILayout.PropertyField(cooling);
+                        EditorGUILayout.PropertyField(electricity);
+                        EditorGUILayout.PropertyField(effect, true);
+                        EditorGUILayout.PropertyField(range);
+                        break;
+                    case TargetType.enemy:
+                        EditorGUILayout.PropertyField(heating);
+                        EditorGUILayout.PropertyField(heatingMax);
+                        EditorGUILayout.PropertyField(cooling);
+                        EditorGUILayout.PropertyField(electricity);
+                        EditorGUILayout.PropertyField(effect, true);
+                        EditorGUILayout.PropertyField(range);
+                        break;
+                    case TargetType.area:
+                        EditorGUILayout.PropertyField(heating);
+                        EditorGUILayout.PropertyField(heatingMax);
+                        EditorGUILayout.PropertyField(cooling);
+                        EditorGUILayout.PropertyField(electricity);
+                        EditorGUILayout.PropertyField(effect, true);
+                        EditorGUILayout.PropertyField(range);
+                        break;
+                }
+                break;
+
+
         }
 
         serializedObject.ApplyModifiedProperties();
@@ -73,4 +190,9 @@ public class CyberneticEditor : Editor
 public enum CyberneticsType
 {
     none, passive, attack, support, action
+}
+
+public enum TargetType
+{
+    none, self, ally, enemy, area
 }
