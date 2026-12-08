@@ -14,6 +14,7 @@ public class ChapterCyberneticScr : MonoBehaviour
     private void Start()
     {
         chaper = GetComponent<ChapterScr>();
+        chaper.cybernetics.SystemCyberneyic();
     }
 
     public void ActionCybernetic(ChapterScr chapters, int index)
@@ -30,7 +31,13 @@ public class ChapterCyberneticScr : MonoBehaviour
                     break;
 
                 case CyberneticsType.action:
-                    chaper.AddEffect(cybernatic.effect);
+                    if (chaper.cybernetics != null)
+                    {
+                        if (chaper.cybernetics.heating + cybernatic.heating <= chaper.cybernetics.heatingMax)
+                        {
+                            chaper.AddEffect(cybernatic.effect);
+                        }
+                    }
                     break;
 
                 case CyberneticsType.attack:
@@ -41,7 +48,13 @@ public class ChapterCyberneticScr : MonoBehaviour
                     switch (cybernatic.targetType)
                     {
                         case TargetType.self:
-                            chapters.effects.Add(cybernatic.effect);
+                            if (chaper.cybernetics != null)
+                            {
+                                if (chaper.cybernetics.heating + cybernatic.heating <= chaper.cybernetics.heatingMax)
+                                {
+                                    chaper.AddEffect(cybernatic.effect);
+                                }
+                            }
                             break;
                         case TargetType.ally:
                             break;
@@ -51,6 +64,9 @@ public class ChapterCyberneticScr : MonoBehaviour
             }
         }
     }
+
+
+
 }
 
 [System.Serializable]
@@ -59,6 +75,22 @@ public class Cybernetics
     public int heating, heatingMax;
     public int cooling, electricity;
     public List<CyberneticsItem> cyberneticsitems;
+    public void SystemCyberneyic()
+    {
+        for (int i = 0; i < cyberneticsitems.Count; i++)
+        {
+            heatingMax += cyberneticsitems[i].heatingMax;
+            cooling += cyberneticsitems[i].cooling;
+            electricity += cyberneticsitems[i].electricity;
+        }
+
+    }
+
+    public void CoolingSystemCyberneyic()
+    {
+        heating -= cooling;
+        if (heating < 0) heating = 0;
+    }
 }
 [CreateAssetMenu(fileName = "Cybernetics", menuName = "Item/Cybernetics")]
 public class CyberneticsItem : ScriptableObject
