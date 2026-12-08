@@ -14,6 +14,8 @@ public class ChapterAttackScr : MonoBehaviour
     public float coverPerUnit = 0.2f; // скільки шансу влучання забирає 1 одиниця товщини криття
     private const int SolidLayer = 3; // ваш layer solid
     private bool aimingAttack = false;
+    private Weapon activeWeapon; // зброя юніта або зброя кібернетики
+    public event System.Action OnFired; // постріл зроблено (для нагріву кібернетики)
 
     // ---- подвійний клік ----
     private Vector3Int targetCell;
@@ -36,9 +38,10 @@ public class ChapterAttackScr : MonoBehaviour
 
     // ================= Керування зі сторони менеджера =================
 
-    public void StartAttack()
+    public void StartAttack(Weapon weapon = null)
     {
         if (moveScr.IsMoving) return;
+        activeWeapon = weapon != null ? weapon : chaperScr.weapon;
         aimingAttack = true;
         hasPreview = false;
         Redraw();
@@ -77,18 +80,18 @@ public class ChapterAttackScr : MonoBehaviour
     private float CalculateInterference(float distance)
     {
         float interference = 0;
-        if (chaperScr.weapon.range[0] > distance + 1)
+        if (activeWeapon.range[0] > distance + 1)
         {
-            for (float j = distance + 1; j < chaperScr.weapon.range[0]; j++)
+            for (float j = distance + 1; j < activeWeapon.range[0]; j++)
             {
-                interference += chaperScr.weapon.debuf;
+                interference += activeWeapon.debuf;
             }
         }
-        else if (chaperScr.weapon.range[1] < distance + 1)
+        else if (activeWeapon.range[1] < distance + 1)
         {
-            for (float j = distance + 1; j > chaperScr.weapon.range[0]; j--)
+            for (float j = distance + 1; j > activeWeapon.range[0]; j--)
             {
-                interference += chaperScr.weapon.debuf;
+                interference += activeWeapon.debuf;
             }
         }
         else
@@ -126,6 +129,7 @@ public class ChapterAttackScr : MonoBehaviour
 
     private void Fire(Vector3Int target)
     {
+        OnFired?.Invoke();
         Vector3 from = tilemap.GetCellCenterWorld(moveScr.CurrentCell);
         Vector3 to = tilemap.GetCellCenterWorld(target);
         float distance = Vector2.Distance(from, to);
@@ -135,7 +139,7 @@ public class ChapterAttackScr : MonoBehaviour
         if (distance > 0.01f)
         {
             float obstacle = 0f;
-            bool penetrating = chaperScr.weapon.weaponPower[0] == WeaponPower.penetratingShot;
+            bool penetrating = activeWeapon.weaponPower[0] == WeaponPower.penetratingShot;
 
             if (!penetrating)
             {
@@ -161,11 +165,11 @@ public class ChapterAttackScr : MonoBehaviour
                 {
                     float i = Random.value;
                     float interference = CalculateInterference(distance);
-                    float chance = (chaperScr.state.precision + chaperScr.weapon.accuracy) / 2 - (obstacle * coverPerUnit) - interference;
+                    float chance = (chaperScr.state.precision + chaperScr.stateBonus.precision + activeWeapon.accuracy) / 2 - (obstacle * coverPerUnit) - interference;
                     print((chance > i ? "Hit " : "No Hit ") + i + " (chance " + chance + ")" + interference + " " + distance);
                     if (chance > i)
                     {
-                        hit.collider.gameObject.GetComponent<ChapterScr>().TakeDamage(chaperScr.weapon.damage);
+                        hit.collider.gameObject.GetComponent<ChapterScr>().TakeDamage(activeWeapon.damage);
                     }
                 }
                 print(hit.collider.tag);
@@ -183,7 +187,7 @@ public class ChapterAttackScr : MonoBehaviour
     // шанс з урахуванням зброї, стрільця, дистанції та криття (та сама формула, що й у пострілі)
     private float CalculateZoneChance(float distance, float obstacle)
     {
-        return (chaperScr.state.precision + chaperScr.weapon.accuracy) / 2 - (obstacle * coverPerUnit) - CalculateInterference(distance);
+        return (chaperScr.state.precision + chaperScr.stateBonus.precision + activeWeapon.accuracy) / 2 - (obstacle * coverPerUnit) - CalculateInterference(distance);
     }
 
     // чи можна стріляти в клітинку (не заблоковано стіною)
@@ -194,7 +198,7 @@ public class ChapterAttackScr : MonoBehaviour
         float distance = Vector2.Distance(from, to);
         if (distance <= 0.01f) return false;
 
-        if (chaperScr.weapon.weaponPower[0] == WeaponPower.penetratingShot) return true;
+        if (activeWeapon.weaponPower[0] == WeaponPower.penetratingShot) return true;
 
         Vector2 direction = ((Vector2)(to - from)).normalized;
         return CalculateObstacle(from, to, direction, distance) < MaxPenetrableThickness;
@@ -228,7 +232,7 @@ public class ChapterAttackScr : MonoBehaviour
 
         Vector3Int origin = moveScr.CurrentCell;
         Vector3 from = tilemap.GetCellCenterWorld(origin);
-        bool penetrating = chaperScr.weapon.weaponPower[0] == WeaponPower.penetratingShot;
+        bool penetrating = activeWeapon.weaponPower[0] == WeaponPower.penetratingShot;
 
         // зона ефективності зброї з урахуванням криття
         for (int x = -maxVisualRadius; x <= maxVisualRadius; x++)

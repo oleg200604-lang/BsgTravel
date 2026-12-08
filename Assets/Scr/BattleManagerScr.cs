@@ -18,6 +18,8 @@ public class BattleManagerScr : MonoBehaviour
     public Command currentCommand = Command.None;
     private ChapterMoveScr selected;
     private ChapterAttackScr selectedAttack;
+    private ChapterCyberneticScr selectedCybernetic;
+    public int selectedCyberneticIndex = 0;
     private MouseInput mouseInput;
 
     void Awake()
@@ -29,6 +31,8 @@ public class BattleManagerScr : MonoBehaviour
             {
                 chapter.Initialize(tilemap, solidmap, highlightmap, tiles, this);
                 chapter.GetComponent<ChapterAttackScr>().Initialize(tilemap, this);
+                ChapterCyberneticScr cybernetic = chapter.GetComponent<ChapterCyberneticScr>();
+                if (cybernetic != null) cybernetic.Initialize(tilemap, this);
                 chapter.OnMoveFinished += HandleMoveFinished;
             }
     }
@@ -85,6 +89,11 @@ public class BattleManagerScr : MonoBehaviour
             Vector3Int cell = tilemap.WorldToCell(world);
             selectedAttack.HandleAttackFinished(cell);
         }
+        else if (selectedCybernetic != null && currentCommand == Command.Abilities)
+        {
+            Vector3Int cell = tilemap.WorldToCell(world);
+            selectedCybernetic.HandleCyberneticFinished(cell);
+        }
     }
 
     private void SelectChapter(ChapterMoveScr chapter)
@@ -96,6 +105,7 @@ public class BattleManagerScr : MonoBehaviour
         {
             selected = chapter;
             selectedAttack = chapter.GetComponent<ChapterAttackScr>();
+            selectedCybernetic = chapter.GetComponent<ChapterCyberneticScr>();
             selected.Select();
         }
     }
@@ -106,8 +116,11 @@ public class BattleManagerScr : MonoBehaviour
             selected.Deselect();
         if (selectedAttack != null)
             selectedAttack.CancelAttack();
+        if (selectedCybernetic != null)
+            selectedCybernetic.CancelCybernetic();
         selected = null;
         selectedAttack = null;
+        selectedCybernetic = null;
         currentCommand = Command.None;
     }
 
@@ -127,6 +140,7 @@ public class BattleManagerScr : MonoBehaviour
     public void CommandMove() { SetCommand(Command.Move); }
     public void CommandAttack() { SetCommand(Command.Attack); }
     public void CommandAbilities() { SetCommand(Command.Abilities); }
+    public void CommandCybernetic(int index) { selectedCyberneticIndex = index; SetCommand(Command.Abilities); }
     public void CommandCancel() { SetCommand(Command.None); }
 
     private void SetCommand(Command cmd)
@@ -135,6 +149,7 @@ public class BattleManagerScr : MonoBehaviour
 
         selected.CancelMove(); // скасувати попередню дію (прибрати підсвітку)
         selectedAttack.CancelAttack();
+        if (selectedCybernetic != null) selectedCybernetic.CancelCybernetic();
         currentCommand = cmd;
 
         switch (cmd)
@@ -146,7 +161,7 @@ public class BattleManagerScr : MonoBehaviour
                 selectedAttack.StartAttack();
                 break;
             case Command.Abilities:
-                Debug.Log("Abilities: ще не реалізовано");
+                if (selectedCybernetic != null) selectedCybernetic.StartCybernetic(selectedCyberneticIndex);
                 break;
         }
     }
@@ -157,6 +172,7 @@ public class BattleManagerScr : MonoBehaviour
         {
             selected = null;
             selectedAttack = null;
+            selectedCybernetic = null;
             currentCommand = Command.None;
         }
     }

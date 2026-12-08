@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 #if UNITY_EDITOR
@@ -21,6 +20,17 @@ public class Effect
     public EffectType effectType;
     public int effectTimer;
     public float effectPower;
+
+    // копія ефекту, щоб таймер не змінював спільний ScriptableObject
+    public Effect Clone()
+    {
+        Effect copy = new Effect();
+        copy.effectTime = effectTime;
+        copy.effectType = effectType;
+        copy.effectTimer = effectTimer;
+        copy.effectPower = effectPower;
+        return copy;
+    }
 }
 
 #if UNITY_EDITOR

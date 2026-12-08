@@ -17,6 +17,7 @@ public class ChapterScr : MonoBehaviour
     {
         health = state.health;
         initiative = state.initiative;
+        ApplyEffect();
     }
 
     public void TakeDamage(int damage)
@@ -27,7 +28,7 @@ public class ChapterScr : MonoBehaviour
 
     private void Dead()
     {
-        if (health<0)
+        if (health < 0)
         {
             print("Chaper Dead");
         }
@@ -43,6 +44,7 @@ public class ChapterScr : MonoBehaviour
     public void ApplyEffect()
     {
         stateBonus = new State();
+        cybernetics.PassiveSystemCyberneyic(stateBonus);
         evasion = 0;
         isStan = false;
         bool hasStunImmunity = false;
@@ -70,7 +72,7 @@ public class ChapterScr : MonoBehaviour
                     break;
 
                 case EffectType.stunImmunity:
-                    hasStunImmunity = true; 
+                    hasStunImmunity = true;
                     break;
 
                 case EffectType.reaction:
