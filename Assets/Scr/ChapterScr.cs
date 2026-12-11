@@ -94,7 +94,6 @@ public class ChapterScr : MonoBehaviour
             }
         }
 
-        // імунітет до стану оглушення завжди перекриває stun
         if (hasStunImmunity)
             isStan = false;
     }

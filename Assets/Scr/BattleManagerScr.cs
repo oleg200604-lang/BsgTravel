@@ -147,7 +147,7 @@ public class BattleManagerScr : MonoBehaviour
     {
         if (selected == null) return;
 
-        selected.CancelMove(); // скасувати попередню дію (прибрати підсвітку)
+        selected.CancelMove();
         selectedAttack.CancelAttack();
         if (selectedCybernetic != null) selectedCybernetic.CancelCybernetic();
         currentCommand = cmd;

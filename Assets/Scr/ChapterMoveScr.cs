@@ -273,7 +273,6 @@ public class ChapterMoveScr : MonoBehaviour
         drawnCells.Clear();
     }
 
-    // порядок: зона руху -> шлях -> фінальна точка (кожен шар перекриває попередній)
     private void Redraw()
     {
         ClearHighlights();

@@ -46,9 +46,9 @@ public class ChapterCyberneticScr : MonoBehaviour
         if (index < 0 || index >= chaper.cybernetics.cyberneticsitems.Count) return;
 
         CyberneticsItem cybernatic = chaper.cybernetics.cyberneticsitems[index];
-        if (cybernatic == null || !HasHeating(cybernatic))
+        if (cybernatic == null || !HasHeating(cybernatic) || chaper.initiative <= 0)
         {
-            battle.CommandCancel(); // перегрів або порожній слот
+            battle.CommandCancel(); // перегрів, порожній слот або немає ініціативи
             return;
         }
         selectedIndex = index;
@@ -130,6 +130,17 @@ public class ChapterCyberneticScr : MonoBehaviour
         activeItem = null;
     }
 
+    // ================= Кастомізація =================
+
+    // вставити кібернетику в персонажа; false - електромережа не дозволяє
+    public bool InstallCybernetic(CyberneticsItem cybernatic)
+    {
+        if (cybernatic == null || !chaper.cybernetics.CanInstallCyberneyic(cybernatic)) return false;
+        chaper.cybernetics.InstallCyberneyic(cybernatic);
+        chaper.ApplyEffect(); // оновити passive-бонуси
+        return true;
+    }
+
     // ================= Дії =================
 
     // chapters - ціль дії (для self - сам персонаж)
@@ -184,10 +195,11 @@ public class ChapterCyberneticScr : MonoBehaviour
     // ефект на ціль + нагрів власника
     private void UseEffect(ChapterScr target, CyberneticsItem cybernatic)
     {
-        if (!HasHeating(cybernatic)) return;
+        if (!HasHeating(cybernatic) || chaper.initiative <= 0) return;
         target.AddEffect(cybernatic.effect.Clone());
         target.ApplyEffect();
         chaper.cybernetics.heating += cybernatic.heating;
+        chaper.initiative--;
     }
 
     private ChapterMoveScr GetChapterAt(Vector3Int cell)
@@ -222,6 +234,20 @@ public class Cybernetics
             electricity += cyberneticsitems[i].electricity;
         }
 
+    }
+
+    // електромережа після вставки не має піти нижче 0
+    public bool CanInstallCyberneyic(CyberneticsItem cybernatic)
+    {
+        return electricity + cybernatic.electricity >= 0;
+    }
+
+    public void InstallCyberneyic(CyberneticsItem cybernatic)
+    {
+        cyberneticsitems.Add(cybernatic);
+        heatingMax += cybernatic.heatingMax;
+        cooling += cybernatic.cooling;
+        electricity += cybernatic.electricity;
     }
 
     public void CoolingSystemCyberneyic()
@@ -266,7 +292,7 @@ public class CyberneticEditor : Editor
     {
         serializedObject.Update();
 
-        SerializedProperty type = serializedObject.FindProperty("cyberneticsType");
+        SerializedProperty type =  serializedObject.FindProperty("cyberneticsType");
 
         SerializedProperty effect = serializedObject.FindProperty("effect");
 

@@ -3,6 +3,7 @@ using UnityEngine;
 public class BattleUIScr : MonoBehaviour
 {
     public GameObject panelControl;
+    public GameObject cyberneticConrol;
     public BattleManagerScr battleManager;
     private void Start()
     {
@@ -19,5 +20,18 @@ public class BattleUIScr : MonoBehaviour
             
         else
             panelControl.SetActive(true);
+    }
+
+    public void CyberneticControl()
+    {
+
+        battleManager.currentCommand = Command.Abilities;
+        panelControl.SetActive(false);
+        cyberneticConrol.SetActive(true);
+    }
+    public void CyberneticControlClose()
+    {
+        panelControl.SetActive(true);
+        cyberneticConrol.SetActive(false);
     }
 }
