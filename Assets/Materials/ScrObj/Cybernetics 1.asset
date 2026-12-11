@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 0}
+  m_Name: Cybernetics 1
+  m_EditorClassIdentifier: Assembly-CSharp::CyberneticsItem
+  itemName: 
+  heating: 0
+  heatingMax: 0
+  cooling: 0
+  electricity: 0
+  cyberneticsType: 4
+  weapon: {fileID: 0}
+  effect:
+    effectTime: 2
+    effectType: 1
+    effectTimer: 1
+    effectPower: 0.2
+  cybernaticState:
+    speed: 0
+    health: 0
+    precision: 0
+    initiative: 0
+    level: 0
+  targetType: 0
+  range: 0

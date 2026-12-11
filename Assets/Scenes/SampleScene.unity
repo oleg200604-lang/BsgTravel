@@ -2081,7 +2081,7 @@ GameObject:
   - component: {fileID: 633602105}
   - component: {fileID: 633602104}
   m_Layer: 5
-  m_Name: Panel Name (1)
+  m_Name: Panel HitPoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2687,7 +2687,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 0}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -3090,7 +3090,7 @@ GameObject:
   - component: {fileID: 1049729335}
   - component: {fileID: 1049729334}
   m_Layer: 5
-  m_Name: Panel Name (3)
+  m_Name: Panel Heating
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3168,7 +3168,7 @@ GameObject:
   - component: {fileID: 1138981636}
   - component: {fileID: 1138981635}
   m_Layer: 5
-  m_Name: Panel Name (2)
+  m_Name: Panel Actions
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -4483,9 +4483,28 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fb0bf2a996057364cbbb8bad7f3d4443, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleUIScr
+  battleManager: {fileID: 1424634429}
+  playerTeam: 0
+  panelInfo: {fileID: 966389451}
   panelControl: {fileID: 370820632}
   cyberneticConrol: {fileID: 1754282644}
-  battleManager: {fileID: 1424634429}
+  textName: {fileID: 723165015}
+  textHealth: {fileID: 1757623369}
+  healthFill: {fileID: 1859283397}
+  textActions: {fileID: 1757623369}
+  actionSquares:
+  - {fileID: 1215069432}
+  - {fileID: 972712794}
+  - {fileID: 1950804003}
+  - {fileID: 1185710587}
+  - {fileID: 324818808}
+  - {fileID: 1641383071}
+  textHeating: {fileID: 1409953380}
+  heatingFill: {fileID: 2098483708}
+  actionFree: {r: 0, g: 0.7490196, b: 0.99607843, a: 1}
+  actionUsed: {r: 0.050980393, g: 0, b: 0.20392157, a: 1}
+  cyberneticButtonTemplate: {fileID: 1834451741}
+  buttonWidth: 200
 --- !u!1 &1451851974
 GameObject:
   m_ObjectHideFlags: 0
@@ -10713,7 +10732,9 @@ MonoBehaviour:
     heatingMax: 0
     cooling: 0
     electricity: 0
-    cyberneticsitems: []
+    cyberneticsitems:
+    - {fileID: 11400000, guid: 2ebc8381147b2164ba821d154cb2a87f, type: 2}
+    - {fileID: 11400000, guid: 9a653ecca6bef5a4e9cd3f7c3e5977e5, type: 2}
   health: 0
   initiative: 0
   isStan: 0

@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CyberneticsItem
   itemName: 
   heating: 0
-  heatingMax: 0
+  heatingMax: -1
   cooling: 0
-  electricity: 0
-  cyberneticsType: 0
+  electricity: -10
+  cyberneticsType: 4
   weapon: {fileID: 0}
   effect:
     effectTime: 0
@@ -26,7 +26,7 @@ MonoBehaviour:
     effectPower: 0
   cybernaticState:
     speed: 0
-    health: 0
+    health: -2
     precision: 0
     initiative: 0
     level: 0

@@ -17,6 +17,7 @@ public class BattleManagerScr : MonoBehaviour
     public int selectedChapter = -1;
     public Command currentCommand = Command.None;
     private ChapterMoveScr selected;
+    public ChapterMoveScr SelectedChapter => selected; // для UI
     private ChapterAttackScr selectedAttack;
     private ChapterCyberneticScr selectedCybernetic;
     public int selectedCyberneticIndex = 0;

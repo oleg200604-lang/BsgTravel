@@ -106,7 +106,7 @@ public class ChapterMoveScr : MonoBehaviour
     // 1-й клік по клітинці: показати шлях; 2-й клік по тій же клітинці: піти
     public void HandleCellClick(Vector3Int cell)
     {
-        if (!aiming || isMoving && chaperScr.initiative > 0) return;
+        if (!aiming || isMoving) return;
         cell.z = 0;
 
         // клітинка недосяжна (стіна, зайнята, поза картою, задалеко) або це ми самі
@@ -128,7 +128,6 @@ public class ChapterMoveScr : MonoBehaviour
         targetCell = cell;
         BuildPath();
         hasPreview = true;
-        chaperScr.initiative--;
         Redraw();
     }
 
@@ -136,7 +135,8 @@ public class ChapterMoveScr : MonoBehaviour
 
     private void ConfirmMove()
     {
-        if (path.Count == 0) return;
+        if (path.Count == 0 || chaperScr.initiative <= 0) return;
+        chaperScr.initiative--; // ініціатива витрачається тільки на підтвердженому русі
 
         aiming = false;
         hasPreview = false;

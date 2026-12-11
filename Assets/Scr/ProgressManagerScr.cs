@@ -8,7 +8,7 @@ public class ProgressManagerScr : MonoBehaviour
     public void NextTurn()
     {
         currentTeamTurn++;
-        if (currentTeamTurn >= battleManager.teams.Count) 
+        if (currentTeamTurn >= battleManager.teams.Count)
         {
             currentTeamTurn = 0;
             battleManager.currentTeamTurn = currentTeamTurn;
@@ -17,5 +17,6 @@ public class ProgressManagerScr : MonoBehaviour
         {
             battleManager.currentTeamTurn = currentTeamTurn;
         }
+        battleManager.teams[currentTeamTurn].NextTurn();
     }
 }
