@@ -15,8 +15,8 @@ public class ChapterScr : MonoBehaviour
 
     private void Start()
     {
-        health = state.health;
-        initiative = state.initiative;
+        health = state.health + stateBonus.health;
+        initiative = state.initiative + stateBonus.initiative;
         ApplyEffect();
     }
 
@@ -37,8 +37,8 @@ public class ChapterScr : MonoBehaviour
     public void TakeHeal(int heal)
     {
         health += heal;
-        if (health > state.health)
-            health = state.health;
+        if (health > state.health + stateBonus.health)
+            health = state.health + stateBonus.health;
     }
 
     public void ApplyEffect()

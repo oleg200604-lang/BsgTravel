@@ -189,7 +189,7 @@ public class ChapterCyberneticScr : MonoBehaviour
 
     private bool HasHeating(CyberneticsItem cybernatic)
     {
-        return chaper.cybernetics.heating + cybernatic.heating <= chaper.cybernetics.heatingMax;
+        return chaper.cybernetics.heating + cybernatic.heating >= chaper.cybernetics.heatingMax;
     }
 
     // ефект на ціль + нагрів власника
@@ -221,8 +221,8 @@ public class ChapterCyberneticScr : MonoBehaviour
 [System.Serializable]
 public class Cybernetics
 {
-    public int heating, heatingMax;
-    public int cooling, electricity;
+    public int heating = 0, heatingMax = 3;
+    public int cooling = 1, electricity = 5;
     public List<CyberneticsItem> cyberneticsitems;
     public void SystemCyberneyic()
     {
@@ -265,8 +265,11 @@ public class Cybernetics
             if (cyberneticsitems[i].cyberneticsType != CyberneticsType.passive) continue;
             bonus.speed += cyberneticsitems[i].cybernaticState.speed;
             bonus.precision += cyberneticsitems[i].cybernaticState.precision;
+            bonus.health += cyberneticsitems[i].cybernaticState.health;
+            bonus.initiative += cyberneticsitems[i].cybernaticState.initiative;
         }
     }
+
 }
 [CreateAssetMenu(fileName = "Cybernetics", menuName = "Item/Cybernetics")]
 public class CyberneticsItem : ScriptableObject

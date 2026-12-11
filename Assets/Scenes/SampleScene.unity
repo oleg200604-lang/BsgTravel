@@ -4491,7 +4491,6 @@ MonoBehaviour:
   textName: {fileID: 723165015}
   textHealth: {fileID: 1757623369}
   healthFill: {fileID: 1859283397}
-  textActions: {fileID: 1757623369}
   actionSquares:
   - {fileID: 1215069432}
   - {fileID: 972712794}
@@ -10594,6 +10593,7 @@ GameObject:
   - component: {fileID: 1789579370}
   - component: {fileID: 1789579371}
   - component: {fileID: 1789579375}
+  - component: {fileID: 1789579377}
   - component: {fileID: 1789579376}
   - component: {fileID: 1789579374}
   - component: {fileID: 1789579373}
@@ -10729,9 +10729,9 @@ MonoBehaviour:
   effects: []
   cybernetics:
     heating: 0
-    heatingMax: 0
-    cooling: 0
-    electricity: 0
+    heatingMax: 3
+    cooling: 1
+    electricity: 5
     cyberneticsitems:
     - {fileID: 11400000, guid: 2ebc8381147b2164ba821d154cb2a87f, type: 2}
     - {fileID: 11400000, guid: 9a653ecca6bef5a4e9cd3f7c3e5977e5, type: 2}
@@ -10753,6 +10753,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ChapterAttackScr
   coverPerUnit: 0.2
   maxVisualRadius: 20
+--- !u!114 &1789579377
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1789579368}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ede98e6fce9c9249b9a8171cd094d8e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ChapterCyberneticScr
 --- !u!1 &1793953611
 GameObject:
   m_ObjectHideFlags: 0

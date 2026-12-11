@@ -17,7 +17,6 @@ public class BattleUIScr : MonoBehaviour
     public TMP_Text textName;
     public TMP_Text textHealth;
     public Image healthFill;
-    public TMP_Text textActions;
     public Image[] actionSquares;       // максимум 6
     public TMP_Text textHeating;
     public Image heatingFill;
@@ -80,12 +79,11 @@ public class BattleUIScr : MonoBehaviour
         textName.text = chapter.gameObject.name;
 
         // HP
-        textHealth.text = chapter.health + "/" + chapter.state.health;
-        healthFill.fillAmount = chapter.state.health > 0 ? Mathf.Clamp01((float)chapter.health / chapter.state.health) : 0f;
+        textHealth.text = chapter.health + "/" + (chapter.state.health + chapter.stateBonus.health);
+        healthFill.fillAmount = (chapter.state.health + chapter.stateBonus.health) > 0 ? Mathf.Clamp01((float)chapter.health / (chapter.state.health + chapter.stateBonus.health)) : 0f;
 
         // очки дії: максимум 6 квадратів, зайві вимикаємо
-        int maxActions = chapter.state.initiative;
-        textActions.text = chapter.initiative + "/" + maxActions;
+        int maxActions = chapter.state.initiative + chapter.stateBonus.initiative;
         for (int i = 0; i < actionSquares.Length; i++)
         {
             bool active = i < maxActions;
@@ -121,6 +119,17 @@ public class BattleUIScr : MonoBehaviour
     // по кнопці на кожну активну (не passive) кібернетику + розширення панелі
     private void BuildCyberneticButtons(ChapterScr chapter)
     {
+        ChapterCyberneticScr cyber = chapter.GetComponent<ChapterCyberneticScr>();
+
+        int index = i;
+        Button click = button.GetComponent<Button>();
+        click.onClick = new Button.ButtonClickedEvent();
+        click.onClick.AddListener(() =>
+        {
+            Debug.Log("Cybernetic button clicked, index " + index);
+            battleManager.CommandCybernetic(index);
+        });
+        click.interactable = cyber != null && cyber.CanUse(index);
         for (int i = 0; i < cyberneticButtons.Count; i++)
             Destroy(cyberneticButtons[i]);
         cyberneticButtons.Clear();

@@ -25,7 +25,7 @@ public class ChapterAttackScr : MonoBehaviour
     public int maxVisualRadius = 20;                       // макс. радіус показу зони (в клітинках)
     private const float MinChance = 0.01f;                 // 1%   -> червоний
     private const float MaxChance = 2f;                    // 200% -> зелений
-    private const float MaxPenetrableThickness = 0.5f;     // перша перешкода тонша за це значення - простріляна
+    private const float MaxPenetrableThickness = 1f;     // перша перешкода тонша за це значення - простріляна
     private List<Vector3Int> drawnCells = new List<Vector3Int>();
 
     public void Initialize(Tilemap tilemaps, BattleManagerScr manager)
@@ -150,7 +150,9 @@ public class ChapterAttackScr : MonoBehaviour
                     print("Hit wall, thickness " + obstacle);
                     Debug.DrawLine(from, to, Color.red, 10f);
                     battle.CommandCancel();
-                    chaperScr.initiative--;
+                    chaperScr.initiative--; 
+                    chaperScr.TickEffects(EffectTime.onAttack);
+                    chaperScr.ApplyEffect(); // інакше stateBonus.precision залишиться старим
                     return; // куля застрягла в стіні, ціль не чіпаємо
                 }
             }
