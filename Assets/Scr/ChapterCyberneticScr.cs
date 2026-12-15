@@ -187,9 +187,17 @@ public class ChapterCyberneticScr : MonoBehaviour
         }
     }
 
+    // чи можна використати кібернетику зараз (для UI)
+    public bool CanUse(int index)
+    {
+        if (index < 0 || index >= chaper.cybernetics.cyberneticsitems.Count) return false;
+        CyberneticsItem cybernatic = chaper.cybernetics.cyberneticsitems[index];
+        return cybernatic != null && HasHeating(cybernatic) && chaper.initiative > 0;
+    }
+
     private bool HasHeating(CyberneticsItem cybernatic)
     {
-        return chaper.cybernetics.heating + cybernatic.heating >= chaper.cybernetics.heatingMax;
+        return chaper.cybernetics.heating + cybernatic.heating <= chaper.cybernetics.heatingMax;
     }
 
     // ефект на ціль + нагрів власника

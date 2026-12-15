@@ -30,6 +30,7 @@ public class BattleUIScr : MonoBehaviour
     private bool cyberneticOpen = false;
     private ChapterMoveScr lastSelected;
     private List<GameObject> cyberneticButtons = new List<GameObject>();
+    private List<int> cyberneticIndexes = new List<int>(); // індекс в cyberneticsitems для кожної кнопки
 
     private void Start()
     {
@@ -66,6 +67,7 @@ public class BattleUIScr : MonoBehaviour
         bool own = IsPlayerChapter(selected);
         panelControl.SetActive(own && !cyberneticOpen);
         cyberneticConrol.SetActive(own && cyberneticOpen);
+        if (own && cyberneticOpen) RefreshCyberneticButtons(selected.GetComponent<ChapterCyberneticScr>());
     }
 
     private bool IsPlayerChapter(ChapterMoveScr chapter)
@@ -98,6 +100,13 @@ public class BattleUIScr : MonoBehaviour
         heatingFill.fillAmount = cybernetics.heatingMax > 0 ? Mathf.Clamp01((float)cybernetics.heating / cybernetics.heatingMax) : 0f;
     }
 
+    // нагрів / ініціатива змінюються, поки панель відкрита
+    private void RefreshCyberneticButtons(ChapterCyberneticScr cyber)
+    {
+        for (int i = 0; i < cyberneticButtons.Count; i++)
+            cyberneticButtons[i].GetComponent<Button>().interactable = cyber != null && cyber.CanUse(cyberneticIndexes[i]);
+    }
+
     // кнопка "Кібернетика" на панелі команд
     public void CyberneticControl()
     {
@@ -121,18 +130,10 @@ public class BattleUIScr : MonoBehaviour
     {
         ChapterCyberneticScr cyber = chapter.GetComponent<ChapterCyberneticScr>();
 
-        int index = i;
-        Button click = button.GetComponent<Button>();
-        click.onClick = new Button.ButtonClickedEvent();
-        click.onClick.AddListener(() =>
-        {
-            Debug.Log("Cybernetic button clicked, index " + index);
-            battleManager.CommandCybernetic(index);
-        });
-        click.interactable = cyber != null && cyber.CanUse(index);
         for (int i = 0; i < cyberneticButtons.Count; i++)
             Destroy(cyberneticButtons[i]);
         cyberneticButtons.Clear();
+        cyberneticIndexes.Clear();
 
         List<CyberneticsItem> items = chapter.cybernetics.cyberneticsitems;
         for (int i = 0; i < items.Count; i++)
@@ -146,12 +147,18 @@ public class BattleUIScr : MonoBehaviour
             int index = i; // індекс в cyberneticsitems
             Button click = button.GetComponent<Button>();
             click.onClick = new Button.ButtonClickedEvent(); // прибираємо виклики шаблону з інспектора
-            click.onClick.AddListener(() => battleManager.CommandCybernetic(index));
+            click.onClick.AddListener(() =>
+            {
+                Debug.Log("Cybernetic button clicked, index " + index);
+                battleManager.CommandCybernetic(index);
+            });
+            click.interactable = cyber != null && cyber.CanUse(index);
 
             TMP_Text label = button.GetComponentInChildren<TMP_Text>();
             if (label != null) label.text = item.itemName;
 
             cyberneticButtons.Add(button);
+            cyberneticIndexes.Add(index);
         }
 
         // 1 "Назад" + кнопки кібернетики
