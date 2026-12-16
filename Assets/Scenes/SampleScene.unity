@@ -10725,7 +10725,7 @@ MonoBehaviour:
     precision: 0
     initiative: 0
     level: 0
-  weapon: {fileID: 11400000, guid: e3c520c7489598143a926f14fc1cac43, type: 2}
+  weapon: {fileID: 11400000, guid: 1ad47f3a36af50d43b30f138e8024d47, type: 2}
   effects: []
   cybernetics:
     heating: 0
