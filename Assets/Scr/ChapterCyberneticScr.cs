@@ -4,10 +4,6 @@ using System.Collections.Generic;
 using Unity.VisualScripting;
 
 
-#if UNITY_EDITOR
-using UnityEditor;
-#endif
-
 [RequireComponent(typeof(ChapterScr))]
 public class ChapterCyberneticScr : MonoBehaviour
 {
@@ -19,7 +15,7 @@ public class ChapterCyberneticScr : MonoBehaviour
 
     private bool aimingCybernetic = false;  // обрана кібернетика чекає клік по цілі (ally / enemy)
     private int selectedIndex = -1;
-    private CyberneticsItem activeItem;     // кібернетика, яка зараз стріляє через ChapterAttackScr
+    private CyberneticsData activeItem;     // кібернетика, яка зараз стріляє через ChapterAttackScr
 
     public void Initialize(Tilemap tilemaps, BattleManagerScr manager)
     {
@@ -45,7 +41,7 @@ public class ChapterCyberneticScr : MonoBehaviour
         if (moveScr.IsMoving) return;
         if (index < 0 || index >= chaper.cybernetics.cyberneticsitems.Count) return;
 
-        CyberneticsItem cybernatic = chaper.cybernetics.cyberneticsitems[index];
+        CyberneticsData cybernatic = chaper.cybernetics.cyberneticsitems[index];
         if (cybernatic == null || !HasHeating(cybernatic) || chaper.initiative <= 0)
         {
             battle.CommandCancel(); // перегрів, порожній слот або немає ініціативи
@@ -96,7 +92,7 @@ public class ChapterCyberneticScr : MonoBehaviour
         if (moveScr.IsMoving || selectedIndex < 0) return;
         target.z = 0;
 
-        CyberneticsItem cybernatic = chaper.cybernetics.cyberneticsitems[selectedIndex];
+        CyberneticsData cybernatic = chaper.cybernetics.cyberneticsitems[selectedIndex];
 
         // attack-кібернетика цілиться і стріляє через ChapterAttackScr
         if (cybernatic.cyberneticsType == CyberneticsType.attack)
@@ -133,7 +129,7 @@ public class ChapterCyberneticScr : MonoBehaviour
     // ================= Кастомізація =================
 
     // вставити кібернетику в персонажа; false - електромережа не дозволяє
-    public bool InstallCybernetic(CyberneticsItem cybernatic)
+    public bool InstallCybernetic(CyberneticsData cybernatic)
     {
         if (cybernatic == null || !chaper.cybernetics.CanInstallCyberneyic(cybernatic)) return false;
         chaper.cybernetics.InstallCyberneyic(cybernatic);
@@ -148,7 +144,7 @@ public class ChapterCyberneticScr : MonoBehaviour
     {
         if (index >= 0 && index < chaper.cybernetics.cyberneticsitems.Count)
         {
-            CyberneticsItem cybernatic = chaper.cybernetics.cyberneticsitems[index];
+            CyberneticsData cybernatic = chaper.cybernetics.cyberneticsitems[index];
             if (cybernatic == null) return;
 
             switch (cybernatic.cyberneticsType)
@@ -191,17 +187,17 @@ public class ChapterCyberneticScr : MonoBehaviour
     public bool CanUse(int index)
     {
         if (index < 0 || index >= chaper.cybernetics.cyberneticsitems.Count) return false;
-        CyberneticsItem cybernatic = chaper.cybernetics.cyberneticsitems[index];
+        CyberneticsData cybernatic = chaper.cybernetics.cyberneticsitems[index];
         return cybernatic != null && HasHeating(cybernatic) && chaper.initiative > 0;
     }
 
-    private bool HasHeating(CyberneticsItem cybernatic)
+    private bool HasHeating(CyberneticsData cybernatic)
     {
         return chaper.cybernetics.heating + cybernatic.heating <= chaper.cybernetics.heatingMax;
     }
 
     // ефект на ціль + нагрів власника
-    private void UseEffect(ChapterScr target, CyberneticsItem cybernatic)
+    private void UseEffect(ChapterScr target, CyberneticsData cybernatic)
     {
         if (!HasHeating(cybernatic) || chaper.initiative <= 0) return;
         target.AddEffect(cybernatic.effect.Clone());
@@ -231,7 +227,7 @@ public class Cybernetics
 {
     public int heating = 0, heatingMax = 3;
     public int cooling = 1, electricity = 5;
-    public List<CyberneticsItem> cyberneticsitems;
+    public List<CyberneticsData> cyberneticsitems;
     public void SystemCyberneyic()
     {
         for (int i = 0; i < cyberneticsitems.Count; i++)
@@ -245,12 +241,12 @@ public class Cybernetics
     }
 
     // електромережа після вставки не має піти нижче 0
-    public bool CanInstallCyberneyic(CyberneticsItem cybernatic)
+    public bool CanInstallCyberneyic(CyberneticsData cybernatic)
     {
         return electricity + cybernatic.electricity >= 0;
     }
 
-    public void InstallCyberneyic(CyberneticsItem cybernatic)
+    public void InstallCyberneyic(CyberneticsData cybernatic)
     {
         cyberneticsitems.Add(cybernatic);
         heatingMax += cybernatic.heatingMax;
@@ -278,137 +274,4 @@ public class Cybernetics
         }
     }
 
-}
-[CreateAssetMenu(fileName = "Cybernetics", menuName = "Item/Cybernetics")]
-public class CyberneticsItem : ScriptableObject
-{
-    public string itemName;
-    public int heating, heatingMax, cooling, electricity;
-    public CyberneticsType cyberneticsType;
-    public Weapon weapon;
-    public Effect effect;
-    public State cybernaticState;
-    public TargetType targetType;
-    public float range;
-
-
-}
-
-
-#if UNITY_EDITOR
-[CustomEditor(typeof(CyberneticsItem))]
-public class CyberneticEditor : Editor
-{
-    public override void OnInspectorGUI()
-    {
-        serializedObject.Update();
-
-        SerializedProperty type =  serializedObject.FindProperty("cyberneticsType");
-
-        SerializedProperty effect = serializedObject.FindProperty("effect");
-
-        SerializedProperty weapon = serializedObject.FindProperty("weapon");
-
-        SerializedProperty heating = serializedObject.FindProperty("heating");
-
-        SerializedProperty heatingMax = serializedObject.FindProperty("heatingMax");
-
-        SerializedProperty cooling = serializedObject.FindProperty("cooling");
-
-        SerializedProperty electricity = serializedObject.FindProperty("electricity");
-
-        SerializedProperty cybernaticState = serializedObject.FindProperty("cybernaticState");
-
-        SerializedProperty targetType = serializedObject.FindProperty("targetType");
-
-        SerializedProperty range = serializedObject.FindProperty("range");
-
-        EditorGUILayout.PropertyField(type);
-
-        switch ((CyberneticsType)type.enumValueIndex)
-        {
-            case CyberneticsType.none:
-                break;
-
-            case CyberneticsType.passive:
-                EditorGUILayout.PropertyField(heating);
-                EditorGUILayout.PropertyField(heatingMax);
-                EditorGUILayout.PropertyField(cooling);
-                EditorGUILayout.PropertyField(electricity);
-                EditorGUILayout.PropertyField(cybernaticState);
-                break;
-
-            case CyberneticsType.action:
-                EditorGUILayout.PropertyField(heating);
-                EditorGUILayout.PropertyField(heatingMax);
-                EditorGUILayout.PropertyField(cooling);
-                EditorGUILayout.PropertyField(electricity);
-                EditorGUILayout.PropertyField(cybernaticState);
-
-                EditorGUILayout.PropertyField(effect, true);
-                break;
-
-            case CyberneticsType.attack:
-                EditorGUILayout.PropertyField(heating);
-                EditorGUILayout.PropertyField(heatingMax);
-                EditorGUILayout.PropertyField(cooling);
-                EditorGUILayout.PropertyField(electricity);
-
-                EditorGUILayout.PropertyField(weapon, true);
-                break;
-
-            case CyberneticsType.support:
-                switch ((TargetType)targetType.enumValueIndex)
-                {
-                    case TargetType.self:
-                        EditorGUILayout.PropertyField(heating);
-                        EditorGUILayout.PropertyField(heatingMax);
-                        EditorGUILayout.PropertyField(cooling);
-                        EditorGUILayout.PropertyField(electricity);
-                        EditorGUILayout.PropertyField(effect, true);
-                        break;
-
-                    case TargetType.ally:
-                        EditorGUILayout.PropertyField(heating);
-                        EditorGUILayout.PropertyField(heatingMax);
-                        EditorGUILayout.PropertyField(cooling);
-                        EditorGUILayout.PropertyField(electricity);
-                        EditorGUILayout.PropertyField(effect, true);
-                        EditorGUILayout.PropertyField(range);
-                        break;
-
-                    case TargetType.enemy:
-                        EditorGUILayout.PropertyField(heating);
-                        EditorGUILayout.PropertyField(heatingMax);
-                        EditorGUILayout.PropertyField(cooling);
-                        EditorGUILayout.PropertyField(electricity);
-                        EditorGUILayout.PropertyField(effect, true);
-                        EditorGUILayout.PropertyField(range);
-                        break;
-
-                    case TargetType.area:
-                        EditorGUILayout.PropertyField(heating);
-                        EditorGUILayout.PropertyField(heatingMax);
-                        EditorGUILayout.PropertyField(cooling);
-                        EditorGUILayout.PropertyField(electricity);
-                        EditorGUILayout.PropertyField(effect, true);
-                        EditorGUILayout.PropertyField(range);
-                        break;
-                }
-                break;
-
-        }
-        serializedObject.ApplyModifiedProperties();
-    }
-}
-#endif
-
-public enum CyberneticsType
-{
-    none, passive, attack, support, action
-}
-
-public enum TargetType
-{
-    none, self, ally, enemy, area
 }

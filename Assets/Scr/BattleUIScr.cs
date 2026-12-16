@@ -135,10 +135,10 @@ public class BattleUIScr : MonoBehaviour
         cyberneticButtons.Clear();
         cyberneticIndexes.Clear();
 
-        List<CyberneticsItem> items = chapter.cybernetics.cyberneticsitems;
+        List<CyberneticsData> items = chapter.cybernetics.cyberneticsitems;
         for (int i = 0; i < items.Count; i++)
         {
-            CyberneticsItem item = items[i];
+            CyberneticsData item = items[i];
             if (item == null || item.cyberneticsType == CyberneticsType.passive) continue;
 
             GameObject button = Instantiate(cyberneticButtonTemplate, cyberneticConrol.transform);

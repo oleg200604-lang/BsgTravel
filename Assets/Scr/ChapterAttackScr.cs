@@ -14,7 +14,7 @@ public class ChapterAttackScr : MonoBehaviour
     public float coverPerUnit = 0.2f; // скільки шансу влучання забирає 1 одиниця товщини криття
     private const int SolidLayer = 3; // ваш layer solid
     private bool aimingAttack = false;
-    private Weapon activeWeapon; // зброя юніта або зброя кібернетики
+    private WeaponData activeWeapon; // зброя юніта або зброя кібернетики
     public event System.Action OnFired; // постріл зроблено (для нагріву кібернетики)
 
     // ---- подвійний клік ----
@@ -38,7 +38,7 @@ public class ChapterAttackScr : MonoBehaviour
 
     // ================= Керування зі сторони менеджера =================
 
-    public void StartAttack(Weapon weapon = null)
+    public void StartAttack(WeaponData weapon = null)
     {
         if (moveScr.IsMoving) return;
         activeWeapon = weapon != null ? weapon : chaperScr.weapon;
