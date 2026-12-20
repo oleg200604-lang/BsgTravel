@@ -153,21 +153,29 @@ public class ChapterMoveScr : MonoBehaviour
     {
         if (!isMoving) return;
 
-        Vector3 pointWorld = tilemap.GetCellCenterWorld(path[pathIndex]);
-        transform.position = Vector3.MoveTowards(transform.position, pointWorld, moveSpeed * Time.deltaTime);
+        Vector3 pointWorld =
+            tilemap.GetCellCenterWorld(path[pathIndex]);
 
-        if (Vector3.Distance(transform.position, pointWorld) < 0.001f)
+        transform.position = Vector3.MoveTowards(
+            transform.position,
+            pointWorld,
+            moveSpeed * Time.deltaTime
+        );
+
+        if (Vector3.Distance(
+            transform.position, pointWorld) < 0.001f)
         {
             transform.position = pointWorld;
-            currentCell = path[pathIndex]; // тепер ми реально в цій клітинці
+            currentCell = path[pathIndex];
             pathIndex++;
 
             if (pathIndex >= path.Count)
             {
                 isMoving = false;
+
                 path.Clear();
                 ClearHighlights();
-                isSelected = false;
+
                 OnMoveFinished?.Invoke(this);
             }
         }

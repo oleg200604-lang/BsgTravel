@@ -6,7 +6,15 @@ using UnityEngine.UI;
 public class BattleUIScr : MonoBehaviour
 {
     public BattleManagerScr battleManager;
-    public int playerTeam = 0; // наша команда (індекс в battleManager.teams)
+    public int playerTeam => battleManager.playerTeam;
+
+    [Header("Керування ходом")]
+    public Button endTurnButton;
+    public TMP_Text textTurn;
+
+    [Header("Кнопки команд")]
+    public Button moveButton;
+    public Button attackButton;
 
     [Header("Панелі")]
     public GameObject panelInfo;        // SelectUnitInfo
@@ -39,12 +47,39 @@ public class BattleUIScr : MonoBehaviour
         cyberneticConrol.SetActive(false);
         cyberneticButtonTemplate.SetActive(false);
     }
+    public void EndTurn()
+    {
+        if (!battleManager.IsPlayerTurn) return;
+        if (battleManager.battleOver) return;
 
+        battleManager.progressManager.NextTurn();
+    }
+    private void RefreshTurn()
+    {
+        bool playerTurn = battleManager.IsPlayerTurn;
+
+        if (endTurnButton != null)
+        {
+            endTurnButton.interactable =
+                playerTurn &&
+                !battleManager.battleOver &&
+                !battleManager.IsAnyChapterMoving();
+        }
+
+        if (textTurn != null)
+        {
+            textTurn.text = playerTurn
+                ? "YOUR TURN"
+                : "ENEMY TURN";
+        }
+    }
     private void Update()
     {
-        ChapterMoveScr selected = battleManager.SelectedChapter;
+        RefreshTurn();
 
-        // змінили вибір - панель кібернетики закриваємо
+        ChapterMoveScr selected =
+            battleManager.SelectedChapter;
+
         if (selected != lastSelected)
         {
             cyberneticOpen = false;
@@ -59,15 +94,42 @@ public class BattleUIScr : MonoBehaviour
             return;
         }
 
-        // інфо панель - для будь-якого юніта, не важливо чия команда
-        panelInfo.SetActive(true);
-        RefreshInfo(selected.GetComponent<ChapterScr>());
+        ChapterScr chapterScr =
+            selected.GetComponent<ChapterScr>();
 
-        // команди - тільки для нашого юніта
+        panelInfo.SetActive(true);
+        RefreshInfo(chapterScr);
+
         bool own = IsPlayerChapter(selected);
-        panelControl.SetActive(own && !cyberneticOpen);
-        cyberneticConrol.SetActive(own && cyberneticOpen);
-        if (own && cyberneticOpen) RefreshCyberneticButtons(selected.GetComponent<ChapterCyberneticScr>());
+
+        bool canControl =
+            own &&
+            battleManager.IsPlayerTurn &&
+            battleManager.CanControlChapter(selected) &&
+            !battleManager.IsAnyChapterMoving();
+
+        panelControl.SetActive(
+            canControl && !cyberneticOpen
+        );
+
+        cyberneticConrol.SetActive(
+            canControl && cyberneticOpen
+        );
+
+        if (moveButton != null)
+            moveButton.interactable =
+                canControl && chapterScr.initiative > 0;
+
+        if (attackButton != null)
+            attackButton.interactable =
+                canControl && chapterScr.initiative > 0;
+
+        if (canControl && cyberneticOpen)
+        {
+            RefreshCyberneticButtons(
+                selected.GetComponent<ChapterCyberneticScr>()
+            );
+        }
     }
 
     private bool IsPlayerChapter(ChapterMoveScr chapter)

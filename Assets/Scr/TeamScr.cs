@@ -14,12 +14,16 @@ public class TeamScr : MonoBehaviour
 
     public void NextTurn()
     {
+        selectedChapterIndex = -1;
+
         for (int i = 0; i < chapter.Count; i++)
         {
-            ChapterScr chapterScr = chapter[i].GetComponent<ChapterScr>();
-            chapterScr.cybernetics.CoolingSystemCyberneyic();
-            chapterScr.TickEffects(EffectTime.onTurn);
-            chapterScr.ApplyEffect();
+            if (chapter[i] == null) continue;
+
+            ChapterScr chapterScr =
+                chapter[i].GetComponent<ChapterScr>();
+
+            chapterScr.NextTurn();
         }
     }
 }

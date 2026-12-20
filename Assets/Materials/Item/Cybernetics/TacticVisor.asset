@@ -13,22 +13,22 @@ MonoBehaviour:
   m_Name: TacticVisor
   m_EditorClassIdentifier: Assembly-CSharp::CyberneticsData
   itemName: 
-  heating: 0
+  heating: 1
   heatingMax: 0
   cooling: 0
-  electricity: 0
-  cyberneticsType: 0
+  electricity: -1
+  cyberneticsType: 4
   weapon: {fileID: 0}
   effect:
     effectTime: 0
-    effectType: 0
+    effectType: 1
     effectTimer: 0
-    effectPower: 0
+    effectPower: 0.15
   cybernaticState:
     speed: 0
-    health: 0
+    health: 1
     precision: 0
     initiative: 0
-    level: 0
+    level: 1
   targetType: 0
   range: 0

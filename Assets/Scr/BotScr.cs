@@ -1,28 +1,45 @@
 ﻿using UnityEngine;
 
-// ШІ. Керує командами з botTeams тими ж інструментами, що й гравець.
-// Поки що робить одне: тисне "наступний хід".
 public class BotScr : MonoBehaviour
 {
     public BattleManagerScr battleManager;
     public ProgressManagerScr progressManager;
+
     public int[] botTeams = { 1 };
-    public float delay = 1f; // пауза перед натисканням
+    public float delay = 1f;
 
     private float timer = 0f;
 
     private void Update()
     {
-        if (battleManager.battleOver || System.Array.IndexOf(botTeams, battleManager.currentTeamTurn) < 0)
+        if (battleManager.battleOver || !IsBotTurn())
         {
             timer = 0f;
             return;
         }
 
+        if (battleManager.IsAnyChapterMoving())
+            return;
+
         timer += Time.deltaTime;
+
         if (timer < delay) return;
 
         timer = 0f;
+
+        MakeDecision();
+    }
+
+    public bool IsBotTurn()
+    {
+        return System.Array.IndexOf(
+            botTeams,
+            progressManager.CurrentTeamTurn
+        ) >= 0;
+    }
+
+    private void MakeDecision()
+    {
         progressManager.NextTurn();
     }
 }

@@ -15,9 +15,26 @@ public class ChapterScr : MonoBehaviour
 
     private void Start()
     {
+        ApplyEffect();
+
         health = state.health + stateBonus.health;
         initiative = state.initiative + stateBonus.initiative;
+    }
+
+    public void NextTurn()
+    {
+        cybernetics.CoolingSystemCyberneyic();
+
+        TickEffects(EffectTime.onTurn);
         ApplyEffect();
+
+        initiative = Mathf.Max(
+            0,
+            state.initiative + stateBonus.initiative
+        );
+
+        if (health <= 0 || isStan)
+            initiative = 0;
     }
 
     public void TakeDamage(int damage)

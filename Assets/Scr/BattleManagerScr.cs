@@ -12,9 +12,17 @@ public class BattleManagerScr : MonoBehaviour
     public Tilemap solidmap;
     public Tilemap highlightmap;
     public Tile[] tiles; // 0 - фінальна точка, 1 - доступні клітинки, 2 - шлях
-    public List<TeamScr> teams;
-    public int currentTeamTurn = 0;
-    public int selectedChapter = -1;
+    public List<TeamScr> teams; 
+    public ProgressManagerScr progressManager;
+    public int playerTeam = 0;
+
+    public bool battleOver = false;
+
+    public int currentTeamTurn =>
+        progressManager.CurrentTeamTurn;
+
+    public bool IsPlayerTurn =>
+        currentTeamTurn == playerTeam;
     public Command currentCommand = Command.None;
     private ChapterMoveScr selected;
     public ChapterMoveScr SelectedChapter => selected; // для UI
@@ -22,6 +30,102 @@ public class BattleManagerScr : MonoBehaviour
     private ChapterCyberneticScr selectedCybernetic;
     public int selectedCyberneticIndex = 0;
     private MouseInput mouseInput;
+    public bool IsAnyChapterMoving()
+    {
+        foreach (var team in teams)
+        {
+            foreach (var chapter in team.chapter)
+            {
+                if (chapter != null && chapter.IsMoving)
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    public bool CanControlChapter(ChapterMoveScr chapter)
+    {
+        if (battleOver || chapter == null)
+            return false;
+
+        if (currentTeamTurn < 0 ||
+            currentTeamTurn >= teams.Count)
+            return false;
+
+        if (!teams[currentTeamTurn].chapter.Contains(chapter))
+            return false;
+
+        ChapterScr chapterScr = chapter.GetComponent<ChapterScr>();
+
+        return !chapter.IsMoving &&
+               !chapterScr.isStan &&
+               chapterScr.health > 0;
+    }
+
+    private void OnClick(InputAction.CallbackContext ctx)
+    {
+        if (battleOver || !IsPlayerTurn) return;
+        if (IsAnyChapterMoving()) return;
+
+        if (EventSystem.current != null &&
+            EventSystem.current.IsPointerOverGameObject())
+            return;
+
+        Vector2 screenPos =
+            mouseInput.Mouse.MousePos.ReadValue<Vector2>();
+
+        Vector3 world = Camera.main.ScreenToWorldPoint(
+            new Vector3(
+                screenPos.x,
+                screenPos.y,
+                -Camera.main.transform.position.z
+            )
+        );
+
+        Collider2D hit = Physics2D.OverlapPoint(world);
+
+        if (hit != null &&
+            hit.CompareTag("Chapter") &&
+            currentCommand == Command.None)
+        {
+            ChapterMoveScr chapter =
+                hit.GetComponent<ChapterMoveScr>();
+
+            if (chapter != null)
+            {
+                SelectChapter(chapter);
+                return;
+            }
+        }
+
+        HandleCellClick(tilemap.WorldToCell(world));
+    }
+
+    public void HandleCellClick(Vector3Int cell)
+    {
+        if (!CanControlChapter(selected)) return;
+        if (IsAnyChapterMoving()) return;
+
+        cell.z = 0;
+
+        switch (currentCommand)
+        {
+            case Command.Move:
+                selected.HandleCellClick(cell);
+                break;
+
+            case Command.Attack:
+                selectedAttack.HandleAttackFinished(cell);
+                break;
+
+            case Command.Abilities:
+                if (selectedCybernetic != null)
+                    selectedCybernetic.HandleCyberneticFinished(cell);
+                break;
+        }
+    }
+
 
     void Awake()
     {
@@ -50,78 +154,44 @@ public class BattleManagerScr : MonoBehaviour
         mouseInput.Disable();
     }
 
-    private void OnClick(InputAction.CallbackContext ctx)
+
+    public void SelectChapter(ChapterMoveScr chapter)
     {
-        // клік по UI (кнопки дій) ігноруємо
-        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
-            return;
+        if (battleOver || chapter == null) return;
+        if (IsAnyChapterMoving()) return;
 
-        Vector2 screenPos = mouseInput.Mouse.MousePos.ReadValue<Vector2>();
-        Vector3 world = Camera.main.ScreenToWorldPoint(new Vector3(screenPos.x, screenPos.y, -Camera.main.transform.position.z));
-
-        // 1) клік по персонажу: вибір
-        Collider2D hit = Physics2D.OverlapPoint(world);
-        if (hit != null && hit.CompareTag("Chapter") && currentCommand == Command.None)
-        {
-            ChapterMoveScr chapter = hit.GetComponent<ChapterMoveScr>();
-            if (chapter != null)
-            {
-                for (int i = 0; i < teams[currentTeamTurn].chapter.Count; i++)
-                {
-                    if (teams[currentTeamTurn].chapter[i] == chapter)
-                    {
-                        teams[currentTeamTurn].selectedChapterIndex = i;
-                        break;
-                    }
-                }
-                if (chapter.IsMoving) return;
-                SelectChapter(chapter);
-                return;
-            }
-        }
-
-        if (selected != null && currentCommand == Command.Move)
-        {
-            Vector3Int cell = tilemap.WorldToCell(world);
-            selected.HandleCellClick(cell);
-        }
-        else if (selectedAttack != null && currentCommand == Command.Attack)
-        {
-            Vector3Int cell = tilemap.WorldToCell(world);
-            selectedAttack.HandleAttackFinished(cell);
-        }
-        else if (selectedCybernetic != null && currentCommand == Command.Abilities)
-        {
-            Vector3Int cell = tilemap.WorldToCell(world);
-            selectedCybernetic.HandleCyberneticFinished(cell);
-        }
-    }
-
-    private void SelectChapter(ChapterMoveScr chapter)
-    {
         bool same = selected == chapter;
+
         DeselectCurrent();
 
-        if (!same)
-        {
-            selected = chapter;
-            selectedAttack = chapter.GetComponent<ChapterAttackScr>();
-            selectedCybernetic = chapter.GetComponent<ChapterCyberneticScr>();
-            selected.Select();
-        }
+        if (same) return;
+
+        selected = chapter;
+
+        selectedAttack =
+            chapter.GetComponent<ChapterAttackScr>();
+
+        selectedCybernetic =
+            chapter.GetComponent<ChapterCyberneticScr>();
+
+        selected.Select();
     }
 
-    private void DeselectCurrent()
+    public void DeselectCurrent()
     {
         if (selected != null)
             selected.Deselect();
+
         if (selectedAttack != null)
             selectedAttack.CancelAttack();
+
         if (selectedCybernetic != null)
             selectedCybernetic.CancelCybernetic();
+
         selected = null;
         selectedAttack = null;
         selectedCybernetic = null;
+
         currentCommand = Command.None;
     }
 
@@ -148,9 +218,23 @@ public class BattleManagerScr : MonoBehaviour
     {
         if (selected == null) return;
 
+        if (cmd != Command.None)
+        {
+            if (!CanControlChapter(selected)) return;
+            if (IsAnyChapterMoving()) return;
+
+            ChapterScr chapterScr =
+                selected.GetComponent<ChapterScr>();
+
+            if (chapterScr.initiative <= 0) return;
+        }
+
         selected.CancelMove();
         selectedAttack.CancelAttack();
-        if (selectedCybernetic != null) selectedCybernetic.CancelCybernetic();
+
+        if (selectedCybernetic != null)
+            selectedCybernetic.CancelCybernetic();
+
         currentCommand = cmd;
 
         switch (cmd)
@@ -158,23 +242,40 @@ public class BattleManagerScr : MonoBehaviour
             case Command.Move:
                 selected.StartMove();
                 break;
+
             case Command.Attack:
                 selectedAttack.StartAttack();
                 break;
+
             case Command.Abilities:
-                if (selectedCybernetic != null) selectedCybernetic.StartCybernetic(selectedCyberneticIndex);
+                if (selectedCybernetic != null)
+                    selectedCybernetic.StartCybernetic(
+                        selectedCyberneticIndex
+                    );
                 break;
         }
     }
+    public void FinishAction()
+    {
+        if (selected == null) return;
 
+        ChapterScr chapterScr =
+            selected.GetComponent<ChapterScr>();
+
+        if (chapterScr.initiative <= 0 ||
+            chapterScr.health <= 0 ||
+            chapterScr.isStan)
+        {
+            DeselectCurrent();
+            return;
+        }
+
+        SetCommand(Command.None);
+    }
     private void HandleMoveFinished(ChapterMoveScr chapter)
     {
-        if (selected == chapter)
-        {
-            selected = null;
-            selectedAttack = null;
-            selectedCybernetic = null;
-            currentCommand = Command.None;
-        }
+        if (selected != chapter) return;
+
+        FinishAction();
     }
 }

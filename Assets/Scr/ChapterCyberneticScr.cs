@@ -69,7 +69,7 @@ public class ChapterCyberneticScr : MonoBehaviour
                 if (cybernatic.targetType == TargetType.self)
                 {
                     ActionCybernetic(chaper, index);
-                    battle.CommandCancel();
+                    battle.FinishAction();
                 }
                 else
                 {
@@ -115,7 +115,8 @@ public class ChapterCyberneticScr : MonoBehaviour
         if (Vector2.Distance(from, to) > cybernatic.range) return;
 
         ActionCybernetic(targetChapter.GetComponent<ChapterScr>(), selectedIndex);
-        battle.CommandCancel();
+
+        battle.FinishAction();
     }
 
     // постріл кібернетикою зроблено: нагрів
@@ -155,7 +156,8 @@ public class ChapterCyberneticScr : MonoBehaviour
                     break;
 
                 case CyberneticsType.action:
-                    UseEffect(chaper, cybernatic);
+                    ActionCybernetic(chaper, index);
+                    battle.FinishAction();
                     break;
 
                 case CyberneticsType.attack:
