@@ -1,225 +1,367 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Tilemaps;
-using System.Collections.Generic;
 using Random = UnityEngine.Random;
 
 [RequireComponent(typeof(ChapterMoveScr))]
+[RequireComponent(typeof(ChapterScr))]
 public class ChapterAttackScr : MonoBehaviour
 {
     private Tilemap tilemap;
+    private Tilemap solidmap;
+
     private BattleManagerScr battle;
     private ChapterMoveScr moveScr;
     private ChapterScr chaperScr;
-[Header("Cover")]
-public float maxCoverThickness = 0.95f;
 
-    public float coverPerUnit = 0.2f; // скільки шансу влучання забирає 1 одиниця товщини криття
-    private const int SolidLayer = 3; // ваш layer solid
-    private bool aimingAttack = false;
-    private WeaponData activeWeapon; // зброя юніта або зброя кібернетики
-    public event System.Action OnFired; // постріл зроблено (для нагріву кібернетики)
+    private WeaponData activeWeapon;
 
-    // ---- подвійний клік ----
+    private bool aimingAttack;
+    private bool hasPreview;
     private Vector3Int targetCell;
-    private bool hasPreview = false;  // перший клік зроблено, ціль обрана
 
-    // ---- візуалізація ----
+    public event Action OnFired;
+
+    [Header("Attack visualization")]
+    [Min(1)]
     public int maxVisualRadius = 20;
+
     [Header("Living cover")]
+    [Min(0f)]
     public float chapterCoverPenalty = 0.5f;
+
+    [Min(0f)]
     public float shoulderDistance = 1.5f;
+
     [Header("Critical damage")]
+    [Min(1f)]
     public float criticalMultiplier = 2f;
-    private const float MaxPenetrableThickness = 1f;     // перша перешкода тонша за це значення - простріляна
-    private List<Vector3Int> drawnCells = new List<Vector3Int>();
-    private bool IsAlly(ChapterMoveScr chapter)
+
+    [Header("Debug")]
+    public bool debugAttack = false;
+
+    public bool IsAiming => aimingAttack;
+    public bool HasPreview => hasPreview;
+    public Vector3Int TargetCell => targetCell;
+    public WeaponData ActiveWeapon => activeWeapon;
+
+    private readonly HashSet<Vector3Int> drawnCells =
+        new HashSet<Vector3Int>();
+
+    private readonly Dictionary<Vector3Int, ChapterMoveScr>
+        occupiedCells =
+            new Dictionary<Vector3Int, ChapterMoveScr>();
+
+    [Header("Tactical cover")]
+    public bool allowPeeking = true;
+
+    [Range(0f, 2f)]
+    public float peekCoverPenalty = 0.5f;
+
+    private static readonly Vector3Int[] CardinalDirections = { Vector3Int.right, Vector3Int.left, Vector3Int.up, Vector3Int.down };
+    private bool IsFreeCell(Vector3Int cell)
     {
-        foreach (var team in battle.teams)
+        if (!tilemap.HasTile(cell))
+            return false;
+
+        if (solidmap.HasTile(cell))
+            return false;
+
+        if (occupiedCells.ContainsKey(cell))
+            return false;
+
+        if (cell == moveScr.CurrentCell)
+            return false;
+
+        return true;
+    }
+
+    private List<Vector3Int> GetPeekCells(
+    Vector3Int origin,
+    Vector3Int opponent)
+    {
+        List<Vector3Int> positions =
+            new List<Vector3Int>();
+
+        if (!allowPeeking || IsPenetrating())
+            return positions;
+
+        Vector3Int toOpponent = opponent - origin;
+
+        foreach (Vector3Int direction in CardinalDirections)
         {
-            if (team.chapter.Contains(moveScr))
+            Vector3Int wall = origin + direction;
+
+            // Укриття має бути поруч із персонажем.
+            if (!solidmap.HasTile(wall))
+                continue;
+
+            // Стіна повинна бути з боку противника.
+            float dot = Vector3.Dot(
+                (Vector3)direction,
+                (Vector3)toOpponent
+            );
+
+            if (dot <= 0f)
+                continue;
+
+            // Два напрямки вздовж стіни.
+            Vector3Int side = new Vector3Int(
+                -direction.y,
+                direction.x,
+                0
+            );
+
+            for (int i = -1; i <= 1; i += 2)
             {
-                return team.chapter.Contains(chapter);
+                Vector3Int offset = side * i;
+
+                Vector3Int peekCell =
+                    origin + offset;
+
+                Vector3Int wallEdge =
+                    wall + offset;
+
+                // Тут має закінчуватися стіна.
+                if (solidmap.HasTile(wallEdge))
+                    continue;
+
+                if (!IsFreeCell(peekCell))
+                    continue;
+
+                if (!tilemap.HasTile(wallEdge))
+                    continue;
+
+                if (!positions.Contains(peekCell))
+                {
+                    positions.Add(peekCell);
+                }
             }
         }
 
-        return false;
+        return positions;
+    }
+    // Результат проходження траєкторії.
+    private class ShotResult
+    {
+        public bool blocked;
+        public Vector3Int blockedCell;
+
+        public float targetChance;
+
+        public bool shooterPeeking;
+        public bool targetPeeking;
+
+        public Vector3Int shotOrigin;
+        public Vector3Int shotTarget;
+
+        public readonly List<ShotHit> hits =
+            new List<ShotHit>();
     }
 
-    private bool IsShoulder(ChapterMoveScr chapter)
+    // Потенційне влучання по персонажу.
+    private struct ShotHit
     {
-        if (!IsAlly(chapter)) return false;
+        public ChapterScr chapter;
+        public Vector3Int cell;
+        public float chance;
 
-        float distance = Vector3Int.Distance(
-            moveScr.CurrentCell,
-            chapter.CurrentCell
-        );
-
-        return distance <= shoulderDistance;
-    }
-    private List<ChapterMoveScr> GetChaptersOnLine(
-    Vector3Int target)
-    {
-        List<ChapterMoveScr> chapters =
-            new List<ChapterMoveScr>();
-
-        Vector3 from =
-            tilemap.GetCellCenterWorld(moveScr.CurrentCell);
-
-        Vector3 to =
-            tilemap.GetCellCenterWorld(target);
-
-        float distance = Vector2.Distance(from, to);
-
-        if (distance <= 0.001f) return chapters;
-
-        Vector2 direction =
-            ((Vector2)(to - from)).normalized;
-
-        RaycastHit2D[] hits = Physics2D.RaycastAll(
-            from,
-            direction,
-            distance
-        );
-
-        System.Array.Sort(
-            hits,
-            (a, b) => a.distance.CompareTo(b.distance)
-        );
-
-        foreach (var hit in hits)
+        public ShotHit(
+            ChapterScr chapter,
+            Vector3Int cell,
+            float chance)
         {
-            ChapterMoveScr chapter =
-                hit.collider.GetComponentInParent<ChapterMoveScr>();
-
-            if (chapter == null) continue;
-            if (chapter == moveScr) continue;
-            if (IsShoulder(chapter)) continue;
-            if (chapters.Contains(chapter)) continue;
-
-            chapters.Add(chapter);
+            this.chapter = chapter;
+            this.cell = cell;
+            this.chance = chance;
         }
-
-        return chapters;
     }
 
-    private float CalculateChapterCover(Vector3Int target)
-    {
-        List<ChapterMoveScr> chapters =
-            GetChaptersOnLine(target);
+    // ==================================================
+    // INITIALIZATION
+    // ==================================================
 
-        float penalty = 0f;
-
-        foreach (var chapter in chapters)
-        {
-            if (chapter.CurrentCell == target)
-                break;
-
-            penalty += chapterCoverPenalty;
-        }
-
-        return penalty;
-    }
-
-    private Color GetChanceColor(float chance)
-    {
-        chance = Mathf.Clamp(chance, 0f, 2f);
-
-        return Color.HSVToRGB(
-            chance / 3f,
-            1f,
-            1f
-        );
-    }
-
-    private bool IsPenetrating()
-    {
-        return activeWeapon.weaponPower != null &&
-               activeWeapon.weaponPower.Length > 0 &&
-               activeWeapon.weaponPower[0] ==
-                   WeaponPower.penetratingShot;
-    }
-
-    public void Initialize(Tilemap tilemaps, BattleManagerScr manager)
+    public void Initialize(
+        Tilemap tilemaps,
+        BattleManagerScr manager)
     {
         tilemap = tilemaps;
         battle = manager;
+        solidmap = manager.solidmap;
+
         moveScr = GetComponent<ChapterMoveScr>();
         chaperScr = GetComponent<ChapterScr>();
+
+        if (solidmap == null)
+        {
+            Debug.LogError(
+                "ChapterAttackScr: Solidmap is missing.",
+                this
+            );
+        }
     }
 
-    // ================= Керування зі сторони менеджера =================
+    // ==================================================
+    // ATTACK CONTROL
+    // ==================================================
 
     public void StartAttack(WeaponData weapon = null)
     {
-        if (moveScr.IsMoving) return;
-        activeWeapon = weapon != null ? weapon : chaperScr.weapon;
+        if (!CanAttack()) return;
+
+        CancelAttack();
+
+        activeWeapon = weapon != null
+            ? weapon
+            : chaperScr.weapon;
+
+        if (activeWeapon == null)
+        {
+            battle.CommandCancel();
+            return;
+        }
+
         aimingAttack = true;
         hasPreview = false;
+
         Redraw();
-    }
-
-    private void FinishAttack()
-    {
-        chaperScr.initiative = Mathf.Max(
-            0,
-            chaperScr.initiative - 1
-        );
-
-        chaperScr.TickEffects(EffectTime.onAttack);
-        chaperScr.ApplyEffect();
-
-        battle.FinishAction();
     }
 
     public void CancelAttack()
     {
         aimingAttack = false;
         hasPreview = false;
+
+        activeWeapon = null;
+
         ClearHighlights();
     }
 
-    private float CalculateObstacle(Vector3 from, Vector3 to, Vector2 direction, float distance)
+    private bool CanAttack()
     {
-        if (distance <= 0.001f) return 0f;
+        if (battle == null ||
+            tilemap == null ||
+            solidmap == null ||
+            moveScr == null ||
+            chaperScr == null)
+            return false;
 
-        float cellSize = Vector3.Distance(
-            battle.solidmap.GetCellCenterWorld(Vector3Int.zero),
-            battle.solidmap.GetCellCenterWorld(Vector3Int.right)
-        );
+        if (battle.SelectedChapter != moveScr)
+            return false;
 
-        if (cellSize <= 0.001f) return 0f;
+        if (!battle.CanControlChapter(moveScr))
+            return false;
 
-        float step = cellSize * 0.05f;
-
-        int steps = Mathf.CeilToInt(distance / step);
-
-        float segment = distance / steps;
-        float thickness = 0f;
-
-        for (int i = 0; i < steps; i++)
-        {
-            float traveled = (i + 0.5f) * segment;
-
-            Vector3 point =
-                from + (Vector3)direction * traveled;
-
-            Vector3Int cell =
-                battle.solidmap.WorldToCell(point);
-
-            cell.z = 0;
-
-            if (battle.solidmap.HasTile(cell))
-            {
-                thickness += segment / cellSize;
-            }
-        }
-
-        return thickness;
+        return chaperScr.initiative > 0;
     }
 
-    // штраф за вихід за ефективну дистанцію зброї (логіка без змін, просто винесена в метод)
+    public void HandleAttackFinished(Vector3Int target)
+    {
+        if (!aimingAttack ||
+            activeWeapon == null ||
+            !CanAttack())
+            return;
+
+        target.z = 0;
+
+        RefreshOccupiedCells();
+
+        if (!IsValidTarget(target))
+        {
+            hasPreview = false;
+            Redraw();
+            return;
+        }
+
+        ShotResult result = TraceShot(target);
+
+        // Не дозволяємо підтвердити постріл
+        // по недоступній цілі.
+        if (result.blocked ||
+            result.targetChance <= 0f)
+        {
+            hasPreview = false;
+
+            if (debugAttack)
+            {
+                Debug.Log(
+                    $"Target unavailable: {target}. " +
+                    $"Blocked: {result.blocked}. " +
+                    $"Chance: {result.targetChance * 100f:F1}%"
+                );
+            }
+
+            Redraw();
+            return;
+        }
+
+        // Другий клік — підтвердження пострілу.
+        if (hasPreview && targetCell == target)
+        {
+            Fire(target);
+            return;
+        }
+
+        // Перший клік — прицілювання.
+        targetCell = target;
+        hasPreview = true;
+
+        Redraw();
+    }
+
+    private bool IsValidTarget(Vector3Int target)
+    {
+        if (target == moveScr.CurrentCell)
+            return false;
+
+        if (!tilemap.HasTile(target))
+            return false;
+
+        if (solidmap.HasTile(target))
+            return false;
+
+        if (!occupiedCells.TryGetValue(
+                target,
+                out ChapterMoveScr chapter))
+            return false;
+
+        if (chapter == null)
+            return false;
+
+        // Правило плеча.
+        if (IsShoulder(chapter))
+            return false;
+
+        return true;
+    }
+
+    // ==================================================
+    // WEAPON
+    // ==================================================
+
+    private bool IsPenetrating()
+    {
+        if (activeWeapon == null ||
+            activeWeapon.weaponPower == null)
+            return false;
+
+        foreach (WeaponPower power in activeWeapon.weaponPower)
+        {
+            if (power == WeaponPower.penetratingShot)
+                return true;
+        }
+
+        return false;
+    }
+
     private float CalculateInterference(float distance)
     {
+        if (activeWeapon.range == null ||
+            activeWeapon.range.Length < 2)
+            return 0f;
+
+        // Зберігаємо початкову формулу дистанції.
         float range = distance + 1f;
 
         float minRange = activeWeapon.range[0];
@@ -236,248 +378,726 @@ public float maxCoverThickness = 0.95f;
             interference = range - maxRange;
         }
 
-        return interference * activeWeapon.debuf;
+        return interference *
+            Mathf.Max(0f, activeWeapon.debuf);
     }
 
-    // 1-й клік по персонажу: обрати ціль; 2-й клік по тому ж персонажу: стріляти
-    public void HandleAttackFinished(Vector3Int target)
+    private float CalculateChance( Vector3Int cell, float livingCover, float tacticalCover)
     {
-        if (!aimingAttack || moveScr.IsMoving || chaperScr.initiative <= 0) return;
-        target.z = 0;
-
-        // стріляти можна лише по персонажах
-        if (target == moveScr.CurrentCell || !battle.IsCellOccupied(target, moveScr))
-        {
-            hasPreview = false;
-            Redraw();
-            return;
-        }
-
-        if (hasPreview && target == targetCell)
-        {
-            Fire(target);
-            return;
-        }
-
-        // перший клік (або обрана інша ціль)
-        targetCell = target;
-        hasPreview = true;
-        Redraw();
-    }
-
-    private void Fire(Vector3Int target)
-    {
-        if (activeWeapon == null) return;
-        if (chaperScr.initiative <= 0) return;
-
-        List<ChapterMoveScr> chapters =
-            GetChaptersOnLine(target);
-
-        // Розраховуємо шанси до нанесення шкоди.
-        // Смерть першого персонажа не повинна
-        // змінювати траєкторію поточного пострілу.
-
-        List<float> chances = new List<float>();
-
-        foreach (var chapter in chapters)
-        {
-            chances.Add(
-                GetHitChance(chapter.CurrentCell)
-            );
-        }
-
-        OnFired?.Invoke();
-
-        for (int i = 0; i < chapters.Count; i++)
-        {
-            ChapterScr targetChapter =
-                chapters[i].GetComponent<ChapterScr>();
-
-            if (targetChapter == null) continue;
-
-            float chance = chances[i];
-
-            if (chance <= 0f) continue;
-
-            float roll = Random.value;
-
-            if (chance >= 2f || roll < chance - 1f)
-            {
-                int damage = Mathf.RoundToInt(
-                    activeWeapon.damage * criticalMultiplier
-                );
-
-                targetChapter.TakeDamage(damage);
-
-                Debug.Log("Critical Hit: " + damage);
-            }
-            else if (chance >= 1f || roll < chance)
-            {
-                targetChapter.TakeDamage(
-                    activeWeapon.damage
-                );
-
-                Debug.Log("Hit: " + activeWeapon.damage);
-            }
-            else
-            {
-                Debug.Log("Miss");
-            }
-        }
-
-        Debug.DrawLine(
-            tilemap.GetCellCenterWorld(moveScr.CurrentCell),
-            tilemap.GetCellCenterWorld(target),
-            Color.red,
-            2f
+        float distance = Vector3Int.Distance(
+            moveScr.CurrentCell,
+            cell
         );
-
-        FinishAttack();
-    }
-
-    // ================= Візуалізація =================
-
-    // шанс з урахуванням зброї, стрільця, дистанції та криття (та сама формула, що й у пострілі)
-    private float CalculateZoneChance(float distance, float obstacle, float chapterCover = 0f)
-    {
-        if (!IsPenetrating())
-        {
-            if (obstacle + 0.001f >= maxCoverThickness)
-                return 0f;
-        }
-        else
-        {
-            obstacle = 0f;
-        }
 
         float accuracy =
             (chaperScr.state.precision +
              chaperScr.stateBonus.precision +
              activeWeapon.accuracy) / 2f;
 
-        float coverPenalty = obstacle * coverPerUnit;
-
         float distancePenalty =
             CalculateInterference(distance);
 
         return Mathf.Clamp(
             accuracy -
-            coverPenalty -
             distancePenalty -
-            chapterCover,
+            livingCover -
+            tacticalCover,
             0f,
             2f
         );
     }
 
+    // ==================================================
+    // CHAPTERS
+    // ==================================================
+
+    private void RefreshOccupiedCells()
+    {
+        occupiedCells.Clear();
+
+        foreach (var team in battle.teams)
+        {
+            foreach (var chapter in team.chapter)
+            {
+                if (chapter == null ||
+                    chapter == moveScr ||
+                    !chapter.gameObject.activeInHierarchy)
+                    continue;
+
+                Vector3Int cell = chapter.CurrentCell;
+                cell.z = 0;
+
+                occupiedCells[cell] = chapter;
+            }
+        }
+    }
+
+    private bool IsAlly(ChapterMoveScr chapter)
+    {
+        foreach (var team in battle.teams)
+        {
+            if (!team.chapter.Contains(moveScr))
+                continue;
+
+            return team.chapter.Contains(chapter);
+        }
+
+        return false;
+    }
+
+    private bool IsShoulder(ChapterMoveScr chapter)
+    {
+        if (chapter == null || !IsAlly(chapter))
+            return false;
+
+        float distance = Vector3Int.Distance(
+            moveScr.CurrentCell,
+            chapter.CurrentCell
+        );
+
+        return distance <= shoulderDistance;
+    }
+
+    // ==================================================
+    // GRID TRAVERSAL
+    // ==================================================
+
+    // Повертає всі клітинки, яких торкається
+    // пряма між центрами двох клітинок.
+    //
+    // При проходженні точно через кут
+    // перевіряються обидві сусідні клітинки.
+    private IEnumerable<Vector3Int> GetLineCells(
+        Vector3Int from,
+        Vector3Int to)
+    {
+        int x = from.x;
+        int y = from.y;
+
+        int dx = to.x - from.x;
+        int dy = to.y - from.y;
+
+        int nx = Mathf.Abs(dx);
+        int ny = Mathf.Abs(dy);
+
+        int signX = dx > 0 ? 1 : dx < 0 ? -1 : 0;
+        int signY = dy > 0 ? 1 : dy < 0 ? -1 : 0;
+
+        int ix = 0;
+        int iy = 0;
+
+        while (ix < nx || iy < ny)
+        {
+            long decision =
+                (1L + 2L * ix) * ny -
+                (1L + 2L * iy) * nx;
+
+            if (decision == 0)
+            {
+                x += signX;
+                y += signY;
+
+                ix++;
+                iy++;
+            }
+            else if (decision < 0)
+            {
+                x += signX;
+                ix++;
+            }
+            else
+            {
+                y += signY;
+                iy++;
+            }
+
+            yield return new Vector3Int(x, y, 0);
+        }
+    }
+
+    // Перевірка кута при діагональному
+    // переході між клітинками.
+    private bool IsCornerBlocked(Vector3Int previous, Vector3Int current)
+    {
+        int dx = current.x - previous.x;
+        int dy = current.y - previous.y;
+
+        if (dx == 0 || dy == 0)
+            return false;
+
+        Vector3Int sideX = previous +
+            new Vector3Int(dx, 0, 0);
+
+        Vector3Int sideY = previous +
+            new Vector3Int(0, dy, 0);
+
+        return solidmap.HasTile(sideX) ||
+               solidmap.HasTile(sideY);
+    }
+
+    private bool HasClearLine(
+    Vector3Int from,
+    Vector3Int to)
+    {
+        Vector3Int previous = from;
+
+        foreach (Vector3Int cell in GetLineCells(from, to))
+        {
+            bool isWall = solidmap.HasTile(cell);
+
+            if (!tilemap.HasTile(cell) && !isWall)
+                return false;
+
+            if (!IsPenetrating())
+            {
+                if (isWall ||
+                    IsCornerBlocked(previous, cell))
+                {
+                    return false;
+                }
+            }
+
+            previous = cell;
+        }
+
+        return true;
+    }
+
+    // ==================================================
+    // SHOT SIMULATION
+    // ==================================================
+
+    // Єдине джерело розрахунку пострілу.
+    //
+    // Використовується для:
+    // - зони стрільби;
+    // - вибору цілі;
+    // - шансу влучання;
+    // - фактичного нанесення шкоди.
+    private ShotResult TracePath(Vector3Int from, Vector3Int to, Vector3Int realTarget, bool shooterPeeking, bool targetPeeking)
+    {
+        ShotResult result = new ShotResult
+        {
+            shotOrigin = from,
+            shotTarget = to,
+
+            shooterPeeking = shooterPeeking,
+            targetPeeking = targetPeeking
+        };
+
+        if (!HasClearLine(from, to))
+        {
+            result.blocked = true;
+            return result;
+        }
+
+        float livingCover = 0f;
+
+        HashSet<ChapterMoveScr> processed =
+            new HashSet<ChapterMoveScr>();
+
+        occupiedCells.TryGetValue(
+            realTarget,
+            out ChapterMoveScr targetChapter
+        );
+
+        foreach (Vector3Int cell in GetLineCells(from, to))
+        {
+            if (!occupiedCells.TryGetValue(
+                    cell,
+                    out ChapterMoveScr chapter))
+                continue;
+
+            if (chapter == null ||
+                chapter == moveScr ||
+                chapter == targetChapter ||
+                IsShoulder(chapter))
+                continue;
+
+            if (!processed.Add(chapter))
+                continue;
+
+            ChapterScr state =
+                chapter.GetComponent<ChapterScr>();
+
+            if (state == null)
+                continue;
+
+            float chance = CalculateChance(
+                chapter.CurrentCell,
+                livingCover,
+                0f
+            );
+
+            result.hits.Add(
+                new ShotHit(
+                    state,
+                    chapter.CurrentCell,
+                    chance
+                )
+            );
+
+            livingCover += Mathf.Max(
+                0f,
+                chapterCoverPenalty
+            );
+        }
+
+        float tacticalCover = targetPeeking
+            ? peekCoverPenalty
+            : 0f;
+
+        result.targetChance = CalculateChance(
+            realTarget,
+            livingCover,
+            tacticalCover
+        );
+
+        if (targetChapter != null)
+        {
+            if (IsShoulder(targetChapter))
+            {
+                result.targetChance = 0f;
+                return result;
+            }
+
+            ChapterScr state =
+                targetChapter.GetComponent<ChapterScr>();
+
+            if (state != null)
+            {
+                result.hits.Add(
+                    new ShotHit(
+                        state,
+                        realTarget,
+                        result.targetChance
+                    )
+                );
+            }
+        }
+
+        return result;
+    }
+    private ShotResult TraceShot(Vector3Int target)
+    {
+        ShotResult blockedResult = new ShotResult
+        {
+            blocked = true,
+            targetChance = 0f
+        };
+
+        if (activeWeapon == null ||
+            solidmap == null ||
+            tilemap == null)
+            return blockedResult;
+
+        target.z = 0;
+
+        Vector3Int origin = moveScr.CurrentCell;
+        origin.z = 0;
+
+        if (target == origin ||
+            solidmap.HasTile(target) ||
+            !tilemap.HasTile(target))
+            return blockedResult;
+
+        // 1. DIRECT SHOT
+        // Якщо пряма видимість є,
+        // виглядання не потрібне.
+
+        if (HasClearLine(origin, target))
+        {
+            return TracePath(
+                origin,
+                target,
+                target,
+                false,
+                false
+            );
+        }
+
+        if (!allowPeeking)
+            return blockedResult;
+
+        // 2. PEEK POSITIONS
+
+        List<Vector3Int> shooterPositions =
+            GetPeekCells(origin, target);
+
+        List<Vector3Int> targetPositions =
+            GetPeekCells(target, origin);
+
+        // Реальні позиції також є кандидатами.
+        shooterPositions.Insert(0, origin);
+        targetPositions.Insert(0, target);
+
+        ShotResult bestResult = null;
+
+        // 3. CHECK POSSIBLE TRAJECTORIES
+
+        foreach (Vector3Int from in shooterPositions)
+        {
+            foreach (Vector3Int to in targetPositions)
+            {
+                if (from == to)
+                    continue;
+
+                bool shooterPeeking = from != origin;
+                bool targetPeeking = to != target;
+
+                if (!shooterPeeking && !targetPeeking)
+                    continue;
+
+                // Якщо з позиції стрільця видно
+                // реальну ціль, не потрібно
+                // використовувати її PeekCell.
+                if (targetPeeking &&
+                    HasClearLine(from, target))
+                    continue;
+
+                if (!HasClearLine(from, to))
+                    continue;
+
+                ShotResult candidate = TracePath(
+                    from,
+                    to,
+                    target,
+                    shooterPeeking,
+                    targetPeeking
+                );
+
+                if (candidate.blocked)
+                    continue;
+
+                if (bestResult == null ||
+                    candidate.targetChance >
+                    bestResult.targetChance)
+                {
+                    bestResult = candidate;
+                }
+            }
+        }
+
+        // 4. RESULT
+
+        return bestResult ?? blockedResult;
+    }
+
+    // ==================================================
+    // PUBLIC ATTACK API
+    // ==================================================
+
     public float GetHitChance(Vector3Int target)
     {
-        if (activeWeapon == null) return 0f;
+        if (activeWeapon == null)
+            return 0f;
+
+        RefreshOccupiedCells();
+
+        ShotResult result = TraceShot(target);
+
+        return result.blocked
+            ? 0f
+            : result.targetChance;
+    }
+
+    public bool IsTargetAvailable(Vector3Int target)
+    {
+        RefreshOccupiedCells();
+
+        if (!IsValidTarget(target))
+            return false;
+
+        ShotResult result = TraceShot(target);
+
+        return !result.blocked &&
+               result.targetChance > 0f;
+    }
+
+    // ==================================================
+    // FIRE
+    // ==================================================
+
+    private void Fire(Vector3Int target)
+    {
+        if (!CanAttack() ||
+            activeWeapon == null)
+            return;
+
+        RefreshOccupiedCells();
+
+        if (!IsValidTarget(target))
+            return;
+
+        // Повторна перевірка безпосередньо
+        // перед виконанням пострілу.
+        ShotResult result = TraceShot(target);
+
+        if (result.blocked ||
+            result.targetChance <= 0f)
+        {
+            hasPreview = false;
+            Redraw();
+            return;
+        }
+
+        // Зберігаємо характеристики зброї.
+        // Події можуть змінити поточний стан атаки.
+        int baseDamage = activeWeapon.damage;
 
         Vector3 from =
-            tilemap.GetCellCenterWorld(moveScr.CurrentCell);
+            tilemap.GetCellCenterWorld(
+                moveScr.CurrentCell
+            );
 
         Vector3 to =
             tilemap.GetCellCenterWorld(target);
 
-        float distance = Vector2.Distance(from, to);
+        // Для нагріву атакуючої кібернетики.
+        OnFired?.Invoke();
 
-        if (distance <= 0.001f) return 0f;
+        // Усі шанси вже розраховані.
+        // Смерть першого персонажа не змінює
+        // траєкторію поточного пострілу.
+        foreach (ShotHit hit in result.hits)
+        {
+            ResolveHit(hit, baseDamage);
+        }
 
-        Vector2 direction =
-            ((Vector2)(to - from)).normalized;
+        if (debugAttack)
+        {
+            Debug.DrawLine(
+                from,
+                to,
+                Color.red,
+                3f
+            );
+        }
 
-        float obstacle = IsPenetrating()
-            ? 0f
-            : CalculateObstacle(
-                from, to, direction, distance
+        FinishAttack();
+    }
+
+    private void ResolveHit(
+        ShotHit hit,
+        int baseDamage)
+    {
+        if (hit.chapter == null ||
+            hit.chance <= 0f)
+            return;
+
+        float roll = Random.value;
+
+        bool critical =
+            hit.chance >= 2f ||
+            roll < hit.chance - 1f;
+
+        bool successful =
+            hit.chance >= 1f ||
+            roll < hit.chance;
+
+        if (critical)
+        {
+            int damage = Mathf.RoundToInt(
+                baseDamage * criticalMultiplier
             );
 
-        float chapterCover =
-            CalculateChapterCover(target);
+            hit.chapter.TakeDamage(damage);
 
-        return CalculateZoneChance(
-            distance,
-            obstacle,
-            chapterCover
+            if (debugAttack)
+            {
+                Debug.Log(
+                    $"CRITICAL | {hit.chapter.name} | " +
+                    $"{damage} damage | " +
+                    $"{hit.chance * 100f:F1}%"
+                );
+            }
+        }
+        else if (successful)
+        {
+            hit.chapter.TakeDamage(baseDamage);
+
+            if (debugAttack)
+            {
+                Debug.Log(
+                    $"HIT | {hit.chapter.name} | " +
+                    $"{baseDamage} damage | " +
+                    $"{hit.chance * 100f:F1}%"
+                );
+            }
+        }
+        else if (debugAttack)
+        {
+            Debug.Log(
+                $"MISS | {hit.chapter.name} | " +
+                $"{hit.chance * 100f:F1}%"
+            );
+        }
+    }
+
+    private void FinishAttack()
+    {
+        chaperScr.initiative = Mathf.Max(
+            0,
+            chaperScr.initiative - 1
+        );
+
+        chaperScr.TickEffects(EffectTime.onAttack);
+        chaperScr.ApplyEffect();
+
+        CancelAttack();
+
+        battle.FinishAction();
+    }
+
+    // ==================================================
+    // VISUALIZATION
+    // ==================================================
+
+    private Color GetChanceColor(float chance)
+    {
+        chance = Mathf.Clamp(chance, 0f, 2f);
+
+        return Color.HSVToRGB(
+            chance / 3f,
+            1f,
+            1f
         );
     }
-    // чи можна стріляти в клітинку (не заблоковано стіною)
-    private bool IsTargetAvailable(Vector3Int targetCell)
-    {
-        return GetHitChance(targetCell) > 0f;
-    }
 
-    private void SetHighlight(Vector3Int cell, Tile tile, Color color)
+    private void SetHighlight(
+        Vector3Int cell,
+        Tile tile,
+        Color color)
     {
+        if (tile == null) return;
+
         battle.highlightmap.SetTile(cell, tile);
-        battle.highlightmap.SetTileFlags(cell, TileFlags.None);
+
+        battle.highlightmap.SetTileFlags(
+            cell,
+            TileFlags.None
+        );
+
         battle.highlightmap.SetColor(cell, color);
+
         drawnCells.Add(cell);
     }
 
     private void ClearHighlights()
     {
-        if (battle == null) return;
-        for (int i = 0; i < drawnCells.Count; i++)
+        if (battle == null ||
+            battle.highlightmap == null)
         {
-            battle.highlightmap.SetTileFlags(drawnCells[i], TileFlags.None);
-            battle.highlightmap.SetColor(drawnCells[i], Color.white);
-            battle.highlightmap.SetTile(drawnCells[i], null);
+            drawnCells.Clear();
+            return;
         }
+
+        foreach (Vector3Int cell in drawnCells)
+        {
+            battle.highlightmap.SetTileFlags(
+                cell,
+                TileFlags.None
+            );
+
+            battle.highlightmap.SetColor(
+                cell,
+                Color.white
+            );
+
+            battle.highlightmap.SetTile(cell, null);
+        }
+
         drawnCells.Clear();
     }
 
-    // порядок: зона зброї (червоний -> зелений) -> доступні цілі -> обрана ціль
     private void Redraw()
     {
         ClearHighlights();
-        if (!aimingAttack || battle.highlightmap == null || battle.tiles == null || battle.tiles.Length < 4) return;
+
+        if (!aimingAttack ||
+            activeWeapon == null ||
+            solidmap == null ||
+            battle.highlightmap == null ||
+            battle.tiles == null ||
+            battle.tiles.Length < 5)
+            return;
+
+        // Оновлюємо позиції лише один раз
+        // на все перемальовування.
+        RefreshOccupiedCells();
 
         Vector3Int origin = moveScr.CurrentCell;
-        Vector3 from = tilemap.GetCellCenterWorld(origin);
-        bool penetrating = activeWeapon.weaponPower[0] == WeaponPower.penetratingShot;
 
-        // зона ефективності зброї з урахуванням криття
-        for (int x = -maxVisualRadius; x <= maxVisualRadius; x++)
+        // Зона ефективності зброї.
+        for (int x = -maxVisualRadius;
+             x <= maxVisualRadius;
+             x++)
         {
-            for (int y = -maxVisualRadius; y <= maxVisualRadius; y++)
+            for (int y = -maxVisualRadius;
+                 y <= maxVisualRadius;
+                 y++)
             {
-                Vector3Int cell = origin + new Vector3Int(x, y, 0);
-                if (cell == origin) continue;
-                if (!tilemap.HasTile(cell) || battle.solidmap.HasTile(cell)) continue;
+                Vector3Int cell = origin +
+                    new Vector3Int(x, y, 0);
 
-                Vector3 to = tilemap.GetCellCenterWorld(cell);
-                float distance = Vector2.Distance(from, to);
+                if (cell == origin)
+                    continue;
 
-                float obstacle = 0f;
-                if (!penetrating)
-                {
-                    Vector2 direction = ((Vector2)(to - from)).normalized;
-                    obstacle = CalculateObstacle(from, to, direction, distance);
-                    if (obstacle >= MaxPenetrableThickness) continue; // куля застрягла б у стіні
-                }
+                if (!tilemap.HasTile(cell) ||
+                    solidmap.HasTile(cell))
+                    continue;
 
-                float chance = CalculateZoneChance(distance, obstacle);
-                if (chance <= 0f) continue; // шанс 0 і менше не показуємо
-                Color color = GetChanceColor(chance);
-                SetHighlight(cell, battle.tiles[4], color);
+                ShotResult result = TraceShot(cell);
+
+                if (result.blocked ||
+                    result.targetChance <= 0f)
+                    continue;
+
+                SetHighlight(
+                    cell,
+                    battle.tiles[4],
+                    GetChanceColor(result.targetChance)
+                );
             }
         }
 
-        // доступні цілі
-        foreach (var team in battle.teams)
+        // Підсвітка доступних персонажів.
+        foreach (var pair in occupiedCells)
         {
-            foreach (var chapter in team.chapter)
-            {
-                if (chapter.gameObject == gameObject) continue;
-                if (!IsTargetAvailable(chapter.CurrentCell)) continue;
-                SetHighlight(chapter.CurrentCell, battle.tiles[3], Color.white);
-            }
+            Vector3Int cell = pair.Key;
+            ChapterMoveScr chapter = pair.Value;
+
+            if (chapter == null ||
+                IsShoulder(chapter))
+                continue;
+
+            ShotResult result = TraceShot(cell);
+
+            if (result.blocked ||
+                result.targetChance <= 0f)
+                continue;
+
+            SetHighlight(
+                cell,
+                battle.tiles[3],
+                GetChanceColor(result.targetChance)
+            );
         }
 
-        // обрана ціль (після першого кліку)
+        // Обрана ціль.
         if (hasPreview)
-            SetHighlight(targetCell, battle.tiles[0], Color.white);
+        {
+            ShotResult result = TraceShot(targetCell);
+
+            if (!result.blocked &&
+                result.targetChance > 0f)
+            {
+                SetHighlight(
+                    targetCell,
+                    battle.tiles[0],
+                    GetChanceColor(result.targetChance)
+                );
+            }
+        }
     }
 }
