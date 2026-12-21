@@ -24,16 +24,44 @@ public float maxCoverThickness = 0.95f;
     private bool hasPreview = false;  // перший клік зроблено, ціль обрана
 
     // ---- візуалізація ----
-    public int maxVisualRadius = 20;                       // макс. радіус показу зони (в клітинках)
-    private const float MinChance = 0.01f;                 // 1%   -> червоний
-    private const float MaxChance = 2f;
-
+    public int maxVisualRadius = 20;
+    [Header("Living cover")]
+    public float chapterCoverPenalty = 0.5f;
+    public float shoulderDistance = 1.5f;
     [Header("Critical damage")]
     public float criticalMultiplier = 2f;
     private const float MaxPenetrableThickness = 1f;     // перша перешкода тонша за це значення - простріляна
     private List<Vector3Int> drawnCells = new List<Vector3Int>();
-    private void DebugCover(Vector3Int target)
+    private bool IsAlly(ChapterMoveScr chapter)
     {
+        foreach (var team in battle.teams)
+        {
+            if (team.chapter.Contains(moveScr))
+            {
+                return team.chapter.Contains(chapter);
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsShoulder(ChapterMoveScr chapter)
+    {
+        if (!IsAlly(chapter)) return false;
+
+        float distance = Vector3Int.Distance(
+            moveScr.CurrentCell,
+            chapter.CurrentCell
+        );
+
+        return distance <= shoulderDistance;
+    }
+    private List<ChapterMoveScr> GetChaptersOnLine(
+    Vector3Int target)
+    {
+        List<ChapterMoveScr> chapters =
+            new List<ChapterMoveScr>();
+
         Vector3 from =
             tilemap.GetCellCenterWorld(moveScr.CurrentCell);
 
@@ -42,29 +70,56 @@ public float maxCoverThickness = 0.95f;
 
         float distance = Vector2.Distance(from, to);
 
+        if (distance <= 0.001f) return chapters;
+
         Vector2 direction =
             ((Vector2)(to - from)).normalized;
 
-        float thickness = CalculateObstacle(
-            from, to, direction, distance
-        );
-
-        float chance = GetHitChance(target);
-
-        Debug.Log(
-            $"Cover: {thickness:F2} | " +
-            $"Max cover: {maxCoverThickness:F2} | " +
-            $"Penetrating: {IsPenetrating()} | " +
-            $"Chance: {chance * 100f:F1}%"
-        );
-
-        Debug.DrawLine(
+        RaycastHit2D[] hits = Physics2D.RaycastAll(
             from,
-            to,
-            chance > 0f ? Color.green : Color.red,
-            5f
+            direction,
+            distance
         );
+
+        System.Array.Sort(
+            hits,
+            (a, b) => a.distance.CompareTo(b.distance)
+        );
+
+        foreach (var hit in hits)
+        {
+            ChapterMoveScr chapter =
+                hit.collider.GetComponentInParent<ChapterMoveScr>();
+
+            if (chapter == null) continue;
+            if (chapter == moveScr) continue;
+            if (IsShoulder(chapter)) continue;
+            if (chapters.Contains(chapter)) continue;
+
+            chapters.Add(chapter);
+        }
+
+        return chapters;
     }
+
+    private float CalculateChapterCover(Vector3Int target)
+    {
+        List<ChapterMoveScr> chapters =
+            GetChaptersOnLine(target);
+
+        float penalty = 0f;
+
+        foreach (var chapter in chapters)
+        {
+            if (chapter.CurrentCell == target)
+                break;
+
+            penalty += chapterCoverPenalty;
+        }
+
+        return penalty;
+    }
+
     private Color GetChanceColor(float chance)
     {
         chance = Mathf.Clamp(chance, 0f, 2f);
@@ -215,47 +270,35 @@ public float maxCoverThickness = 0.95f;
         if (activeWeapon == null) return;
         if (chaperScr.initiative <= 0) return;
 
-        Vector3 from =
-            tilemap.GetCellCenterWorld(moveScr.CurrentCell);
+        List<ChapterMoveScr> chapters =
+            GetChaptersOnLine(target);
 
-        Vector3 to =
-            tilemap.GetCellCenterWorld(target);
+        // Розраховуємо шанси до нанесення шкоди.
+        // Смерть першого персонажа не повинна
+        // змінювати траєкторію поточного пострілу.
 
-        float distance = Vector2.Distance(from, to);
+        List<float> chances = new List<float>();
 
-        if (distance <= 0.001f) return;
-
-        Vector2 direction =
-            ((Vector2)(to - from)).normalized;
-
-        bool penetrating = IsPenetrating();
+        foreach (var chapter in chapters)
+        {
+            chances.Add(
+                GetHitChance(chapter.CurrentCell)
+            );
+        }
 
         OnFired?.Invoke();
 
-        RaycastHit2D[] hits = Physics2D.RaycastAll(
-            from,
-            direction,
-            distance
-        );
-
-        HashSet<ChapterScr> hitChapters =
-            new HashSet<ChapterScr>();
-
-        foreach (var hit in hits)
+        for (int i = 0; i < chapters.Count; i++)
         {
             ChapterScr targetChapter =
-                hit.collider.GetComponentInParent<ChapterScr>();
+                chapters[i].GetComponent<ChapterScr>();
 
             if (targetChapter == null) continue;
-            if (targetChapter == chaperScr) continue;
 
-            if (!hitChapters.Add(targetChapter))
-                continue;
+            float chance = chances[i];
 
-            ChapterMoveScr targetMove =
-                targetChapter.GetComponent<ChapterMoveScr>();
+            if (chance <= 0f) continue;
 
-            float chance = GetHitChance(targetMove.CurrentCell);
             float roll = Random.value;
 
             if (chance >= 2f || roll < chance - 1f)
@@ -270,7 +313,9 @@ public float maxCoverThickness = 0.95f;
             }
             else if (chance >= 1f || roll < chance)
             {
-                targetChapter.TakeDamage(activeWeapon.damage);
+                targetChapter.TakeDamage(
+                    activeWeapon.damage
+                );
 
                 Debug.Log("Hit: " + activeWeapon.damage);
             }
@@ -280,7 +325,12 @@ public float maxCoverThickness = 0.95f;
             }
         }
 
-        Debug.DrawLine(from, to, Color.red, 2f);
+        Debug.DrawLine(
+            tilemap.GetCellCenterWorld(moveScr.CurrentCell),
+            tilemap.GetCellCenterWorld(target),
+            Color.red,
+            2f
+        );
 
         FinishAttack();
     }
@@ -288,9 +338,7 @@ public float maxCoverThickness = 0.95f;
     // ================= Візуалізація =================
 
     // шанс з урахуванням зброї, стрільця, дистанції та криття (та сама формула, що й у пострілі)
-    private float CalculateZoneChance(
-        float distance,
-        float obstacle)
+    private float CalculateZoneChance(float distance, float obstacle, float chapterCover = 0f)
     {
         if (!IsPenetrating())
         {
@@ -313,11 +361,15 @@ public float maxCoverThickness = 0.95f;
             CalculateInterference(distance);
 
         return Mathf.Clamp(
-            accuracy - coverPenalty - distancePenalty,
+            accuracy -
+            coverPenalty -
+            distancePenalty -
+            chapterCover,
             0f,
             2f
         );
     }
+
     public float GetHitChance(Vector3Int target)
     {
         if (activeWeapon == null) return 0f;
@@ -341,7 +393,14 @@ public float maxCoverThickness = 0.95f;
                 from, to, direction, distance
             );
 
-        return CalculateZoneChance(distance, obstacle);
+        float chapterCover =
+            CalculateChapterCover(target);
+
+        return CalculateZoneChance(
+            distance,
+            obstacle,
+            chapterCover
+        );
     }
     // чи можна стріляти в клітинку (не заблоковано стіною)
     private bool IsTargetAvailable(Vector3Int targetCell)
