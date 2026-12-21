@@ -603,10 +603,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 227b7437a1a10874fb3060d813097e8d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChapterAttackScr
-  maxCoverThickness: 1
-  coverPerUnit: 0.2
-  maxVisualRadius: 20
+  allowPeeking: 1
+  peekOffset: 0.5
+  targetExposureRadius: 0.45
+  maxCoverPenalty: 1
+  chapterCoverPenalty: 0.5
+  shoulderDistance: 1.5
   criticalMultiplier: 2
+  maxVisualRadius: 20
+  debugAttack: 0
 --- !u!1 &277425933
 GameObject:
   m_ObjectHideFlags: 0
@@ -11019,10 +11024,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 227b7437a1a10874fb3060d813097e8d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChapterAttackScr
-  maxCoverThickness: 1
-  coverPerUnit: 0.2
-  maxVisualRadius: 20
+  allowPeeking: 1
+  peekOffset: 0.45
+  targetExposureRadius: 0.45
+  maxCoverPenalty: 1
+  chapterCoverPenalty: 0.5
+  shoulderDistance: 1.5
   criticalMultiplier: 2
+  maxVisualRadius: 20
+  debugAttack: 0
 --- !u!114 &1789579377
 MonoBehaviour:
   m_ObjectHideFlags: 0

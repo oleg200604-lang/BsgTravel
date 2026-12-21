@@ -208,7 +208,10 @@ public class BattleManagerScr : MonoBehaviour
     }
 
     // ---- Викликай з кнопок UI (OnClick) ----
-    public void CommandMove() { SetCommand(Command.Move); }
+    public void CommandMove() 
+    { 
+        SetCommand(Command.Move); 
+    }
     public void CommandAttack() { SetCommand(Command.Attack); }
     public void CommandAbilities() { SetCommand(Command.Abilities); }
     public void CommandCybernetic(int index) { selectedCyberneticIndex = index; SetCommand(Command.Abilities); }
@@ -235,7 +238,16 @@ public class BattleManagerScr : MonoBehaviour
         if (selectedCybernetic != null)
             selectedCybernetic.CancelCybernetic();
 
-        currentCommand = cmd;
+        if (currentCommand != cmd)
+        {
+
+            currentCommand = cmd;
+            
+        }
+        else
+        {
+            currentCommand = Command.None;
+        }
 
         switch (cmd)
         {

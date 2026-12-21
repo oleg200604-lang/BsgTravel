@@ -8,24 +8,21 @@ using Random = UnityEngine.Random;
 [RequireComponent(typeof(ChapterScr))]
 public class ChapterAttackScr : MonoBehaviour
 {
-    private Tilemap tilemap;
-    private Tilemap solidmap;
+    // ==================================================
+    // SETTINGS
+    // ==================================================
 
-    private BattleManagerScr battle;
-    private ChapterMoveScr moveScr;
-    private ChapterScr chaperScr;
+    [Header("Tactical cover")]
+    public bool allowPeeking = true;
 
-    private WeaponData activeWeapon;
+    [Range(0f, 0.5f)]
+    public float peekOffset = 0.5f;
 
-    private bool aimingAttack;
-    private bool hasPreview;
-    private Vector3Int targetCell;
+    [Range(0f, 0.49f)]
+    public float targetExposureRadius = 0.45f;
 
-    public event Action OnFired;
-
-    [Header("Attack visualization")]
-    [Min(1)]
-    public int maxVisualRadius = 20;
+    [Range(0f, 2f)]
+    public float maxCoverPenalty = 1f;
 
     [Header("Living cover")]
     [Min(0f)]
@@ -38,13 +35,39 @@ public class ChapterAttackScr : MonoBehaviour
     [Min(1f)]
     public float criticalMultiplier = 2f;
 
-    [Header("Debug")]
+    [Header("Visualization")]
+    [Min(1)]
+    public int maxVisualRadius = 20;
+
     public bool debugAttack = false;
+
+    // ==================================================
+    // REFERENCES
+    // ==================================================
+
+    private Tilemap tilemap;
+    private Tilemap solidmap;
+
+    private BattleManagerScr battle;
+    private ChapterMoveScr moveScr;
+    private ChapterScr chapterScr;
+
+    // ==================================================
+    // STATE
+    // ==================================================
+
+    private WeaponData activeWeapon;
+
+    private bool aimingAttack;
+    private bool hasPreview;
+    private Vector3Int targetCell;
 
     public bool IsAiming => aimingAttack;
     public bool HasPreview => hasPreview;
     public Vector3Int TargetCell => targetCell;
     public WeaponData ActiveWeapon => activeWeapon;
+
+    public event Action OnFired;
 
     private readonly HashSet<Vector3Int> drawnCells =
         new HashSet<Vector3Int>();
@@ -53,129 +76,61 @@ public class ChapterAttackScr : MonoBehaviour
         occupiedCells =
             new Dictionary<Vector3Int, ChapterMoveScr>();
 
-    [Header("Tactical cover")]
-    public bool allowPeeking = true;
+    private readonly HashSet<ChapterMoveScr> allies =
+        new HashSet<ChapterMoveScr>();
 
-    [Range(0f, 2f)]
-    public float peekCoverPenalty = 0.5f;
-
-    private static readonly Vector3Int[] CardinalDirections = { Vector3Int.right, Vector3Int.left, Vector3Int.up, Vector3Int.down };
-    private bool IsFreeCell(Vector3Int cell)
+    private static readonly Vector3Int[] CardinalDirections =
     {
-        if (!tilemap.HasTile(cell))
-            return false;
+        Vector3Int.right,
+        Vector3Int.left,
+        Vector3Int.up,
+        Vector3Int.down
+    };
 
-        if (solidmap.HasTile(cell))
-            return false;
-
-        if (occupiedCells.ContainsKey(cell))
-            return false;
-
-        if (cell == moveScr.CurrentCell)
-            return false;
-
-        return true;
-    }
-
-    private List<Vector3Int> GetPeekCells(
-    Vector3Int origin,
-    Vector3Int opponent)
+    // Nine points inside the target cell.
+    private static readonly Vector2[] ExposurePoints =
     {
-        List<Vector3Int> positions =
-            new List<Vector3Int>();
+        Vector2.zero,
 
-        if (!allowPeeking || IsPenetrating())
-            return positions;
+        Vector2.right,
+        Vector2.left,
+        Vector2.up,
+        Vector2.down,
 
-        Vector3Int toOpponent = opponent - origin;
+        new Vector2(1f, 1f),
+        new Vector2(-1f, 1f),
+        new Vector2(1f, -1f),
+        new Vector2(-1f, -1f)
+    };
 
-        foreach (Vector3Int direction in CardinalDirections)
-        {
-            Vector3Int wall = origin + direction;
+    private const float Epsilon = 0.00001f;
 
-            // Укриття має бути поруч із персонажем.
-            if (!solidmap.HasTile(wall))
-                continue;
+    // ==================================================
+    // SHOT DATA
+    // ==================================================
 
-            // Стіна повинна бути з боку противника.
-            float dot = Vector3.Dot(
-                (Vector3)direction,
-                (Vector3)toOpponent
-            );
-
-            if (dot <= 0f)
-                continue;
-
-            // Два напрямки вздовж стіни.
-            Vector3Int side = new Vector3Int(
-                -direction.y,
-                direction.x,
-                0
-            );
-
-            for (int i = -1; i <= 1; i += 2)
-            {
-                Vector3Int offset = side * i;
-
-                Vector3Int peekCell =
-                    origin + offset;
-
-                Vector3Int wallEdge =
-                    wall + offset;
-
-                // Тут має закінчуватися стіна.
-                if (solidmap.HasTile(wallEdge))
-                    continue;
-
-                if (!IsFreeCell(peekCell))
-                    continue;
-
-                if (!tilemap.HasTile(wallEdge))
-                    continue;
-
-                if (!positions.Contains(peekCell))
-                {
-                    positions.Add(peekCell);
-                }
-            }
-        }
-
-        return positions;
-    }
-    // Результат проходження траєкторії.
-    private class ShotResult
-    {
-        public bool blocked;
-        public Vector3Int blockedCell;
-
-        public float targetChance;
-
-        public bool shooterPeeking;
-        public bool targetPeeking;
-
-        public Vector3Int shotOrigin;
-        public Vector3Int shotTarget;
-
-        public readonly List<ShotHit> hits =
-            new List<ShotHit>();
-    }
-
-    // Потенційне влучання по персонажу.
     private struct ShotHit
     {
         public ChapterScr chapter;
-        public Vector3Int cell;
         public float chance;
 
-        public ShotHit(
-            ChapterScr chapter,
-            Vector3Int cell,
-            float chance)
+        public ShotHit(ChapterScr chapter, float chance)
         {
             this.chapter = chapter;
-            this.cell = cell;
             this.chance = chance;
         }
+    }
+
+    private class ShotResult
+    {
+        public float targetChance;
+        public float visibility;
+
+        public Vector2 from;
+        public Vector2 to;
+
+        public readonly List<ShotHit> hits =
+            new List<ShotHit>();
     }
 
     // ==================================================
@@ -191,7 +146,7 @@ public class ChapterAttackScr : MonoBehaviour
         solidmap = manager.solidmap;
 
         moveScr = GetComponent<ChapterMoveScr>();
-        chaperScr = GetComponent<ChapterScr>();
+        chapterScr = GetComponent<ChapterScr>();
 
         if (solidmap == null)
         {
@@ -206,6 +161,18 @@ public class ChapterAttackScr : MonoBehaviour
     // ATTACK CONTROL
     // ==================================================
 
+    private bool CanAttack()
+    {
+        return battle != null &&
+               tilemap != null &&
+               solidmap != null &&
+               moveScr != null &&
+               chapterScr != null &&
+               battle.SelectedChapter == moveScr &&
+               battle.CanControlChapter(moveScr) &&
+               chapterScr.initiative > 0;
+    }
+
     public void StartAttack(WeaponData weapon = null)
     {
         if (!CanAttack()) return;
@@ -214,7 +181,7 @@ public class ChapterAttackScr : MonoBehaviour
 
         activeWeapon = weapon != null
             ? weapon
-            : chaperScr.weapon;
+            : chapterScr.weapon;
 
         if (activeWeapon == null)
         {
@@ -223,7 +190,6 @@ public class ChapterAttackScr : MonoBehaviour
         }
 
         aimingAttack = true;
-        hasPreview = false;
 
         Redraw();
     }
@@ -232,28 +198,9 @@ public class ChapterAttackScr : MonoBehaviour
     {
         aimingAttack = false;
         hasPreview = false;
-
         activeWeapon = null;
 
         ClearHighlights();
-    }
-
-    private bool CanAttack()
-    {
-        if (battle == null ||
-            tilemap == null ||
-            solidmap == null ||
-            moveScr == null ||
-            chaperScr == null)
-            return false;
-
-        if (battle.SelectedChapter != moveScr)
-            return false;
-
-        if (!battle.CanControlChapter(moveScr))
-            return false;
-
-        return chaperScr.initiative > 0;
     }
 
     public void HandleAttackFinished(Vector3Int target)
@@ -267,43 +214,24 @@ public class ChapterAttackScr : MonoBehaviour
 
         RefreshOccupiedCells();
 
-        if (!IsValidTarget(target))
-        {
-            hasPreview = false;
-            Redraw();
-            return;
-        }
+        ShotResult result = IsValidTarget(target)
+            ? TraceShot(target)
+            : null;
 
-        ShotResult result = TraceShot(target);
-
-        // Не дозволяємо підтвердити постріл
-        // по недоступній цілі.
-        if (result.blocked ||
+        if (result == null ||
             result.targetChance <= 0f)
         {
             hasPreview = false;
-
-            if (debugAttack)
-            {
-                Debug.Log(
-                    $"Target unavailable: {target}. " +
-                    $"Blocked: {result.blocked}. " +
-                    $"Chance: {result.targetChance * 100f:F1}%"
-                );
-            }
-
             Redraw();
             return;
         }
 
-        // Другий клік — підтвердження пострілу.
         if (hasPreview && targetCell == target)
         {
-            Fire(target);
+            Fire(result);
             return;
         }
 
-        // Перший клік — прицілювання.
         targetCell = target;
         hasPreview = true;
 
@@ -312,13 +240,7 @@ public class ChapterAttackScr : MonoBehaviour
 
     private bool IsValidTarget(Vector3Int target)
     {
-        if (target == moveScr.CurrentCell)
-            return false;
-
-        if (!tilemap.HasTile(target))
-            return false;
-
-        if (solidmap.HasTile(target))
+        if (!IsFloor(target))
             return false;
 
         if (!occupiedCells.TryGetValue(
@@ -326,18 +248,60 @@ public class ChapterAttackScr : MonoBehaviour
                 out ChapterMoveScr chapter))
             return false;
 
-        if (chapter == null)
-            return false;
-
-        // Правило плеча.
-        if (IsShoulder(chapter))
-            return false;
-
-        return true;
+        return chapter != null &&
+               !IsShoulder(chapter);
     }
 
     // ==================================================
-    // WEAPON
+    // MAP AND CHAPTERS
+    // ==================================================
+
+    private bool IsFloor(Vector3Int cell)
+    {
+        return tilemap.HasTile(cell) &&
+               !solidmap.HasTile(cell);
+    }
+
+    private void RefreshOccupiedCells()
+    {
+        occupiedCells.Clear();
+        allies.Clear();
+
+        foreach (var team in battle.teams)
+        {
+            bool alliedTeam =
+                team.chapter.Contains(moveScr);
+
+            foreach (var chapter in team.chapter)
+            {
+                if (chapter == null ||
+                    chapter == moveScr ||
+                    !chapter.gameObject.activeInHierarchy)
+                    continue;
+
+                Vector3Int cell = chapter.CurrentCell;
+                cell.z = 0;
+
+                occupiedCells[cell] = chapter;
+
+                if (alliedTeam)
+                    allies.Add(chapter);
+            }
+        }
+    }
+
+    private bool IsShoulder(ChapterMoveScr chapter)
+    {
+        return chapter != null &&
+               allies.Contains(chapter) &&
+               Vector3Int.Distance(
+                   moveScr.CurrentCell,
+                   chapter.CurrentCell
+               ) <= shoulderDistance;
+    }
+
+    // ==================================================
+    // WEAPON ACCURACY
     // ==================================================
 
     private bool IsPenetrating()
@@ -361,45 +325,36 @@ public class ChapterAttackScr : MonoBehaviour
             activeWeapon.range.Length < 2)
             return 0f;
 
-        // Зберігаємо початкову формулу дистанції.
         float range = distance + 1f;
 
-        float minRange = activeWeapon.range[0];
-        float maxRange = activeWeapon.range[1];
-
-        float interference = 0f;
-
-        if (range < minRange)
-        {
-            interference = minRange - range;
-        }
-        else if (range > maxRange)
-        {
-            interference = range - maxRange;
-        }
+        float interference = Mathf.Max(
+            0f,
+            activeWeapon.range[0] - range,
+            range - activeWeapon.range[1]
+        );
 
         return interference *
-            Mathf.Max(0f, activeWeapon.debuf);
+               Mathf.Max(0f, activeWeapon.debuf);
     }
 
-    private float CalculateChance( Vector3Int cell, float livingCover, float tacticalCover)
+    private float CalculateChance(
+        Vector3Int target,
+        float livingCover,
+        float tacticalCover)
     {
         float distance = Vector3Int.Distance(
             moveScr.CurrentCell,
-            cell
+            target
         );
 
         float accuracy =
-            (chaperScr.state.precision +
-             chaperScr.stateBonus.precision +
+            (chapterScr.state.precision +
+             chapterScr.stateBonus.precision +
              activeWeapon.accuracy) / 2f;
-
-        float distancePenalty =
-            CalculateInterference(distance);
 
         return Mathf.Clamp(
             accuracy -
-            distancePenalty -
+            CalculateInterference(distance) -
             livingCover -
             tacticalCover,
             0f,
@@ -408,213 +363,249 @@ public class ChapterAttackScr : MonoBehaviour
     }
 
     // ==================================================
-    // CHAPTERS
+    // GRID GEOMETRY
     // ==================================================
 
-    private void RefreshOccupiedCells()
+    private Vector2 CellCenter(Vector3Int cell)
     {
-        occupiedCells.Clear();
-
-        foreach (var team in battle.teams)
-        {
-            foreach (var chapter in team.chapter)
-            {
-                if (chapter == null ||
-                    chapter == moveScr ||
-                    !chapter.gameObject.activeInHierarchy)
-                    continue;
-
-                Vector3Int cell = chapter.CurrentCell;
-                cell.z = 0;
-
-                occupiedCells[cell] = chapter;
-            }
-        }
+        return new Vector2(
+            cell.x + 0.5f,
+            cell.y + 0.5f
+        );
     }
 
-    private bool IsAlly(ChapterMoveScr chapter)
+    private Vector3Int PointToCell(Vector2 point)
     {
-        foreach (var team in battle.teams)
-        {
-            if (!team.chapter.Contains(moveScr))
-                continue;
-
-            return team.chapter.Contains(chapter);
-        }
-
-        return false;
+        return new Vector3Int(
+            Mathf.FloorToInt(point.x),
+            Mathf.FloorToInt(point.y),
+            0
+        );
     }
 
-    private bool IsShoulder(ChapterMoveScr chapter)
+    private Vector3 GridToWorld(Vector2 point)
     {
-        if (chapter == null || !IsAlly(chapter))
+        return tilemap.CellToLocalInterpolated(
+            new Vector3(point.x, point.y, 0f)
+        ) is Vector3 local
+            ? tilemap.transform.TransformPoint(local)
+            : Vector3.zero;
+    }
+
+    private bool IsRayBlocked(
+        Vector3Int cell,
+        bool penetrating)
+    {
+        if (solidmap.HasTile(cell))
+            return !penetrating;
+
+        return !tilemap.HasTile(cell);
+    }
+
+    // ==================================================
+    // DDA RAY TRAVERSAL
+    // ==================================================
+
+    // Traverses exact grid intersections.
+    // No ray sampling and no Physics2D dependency.
+    private bool TraceRay(
+        Vector2 from,
+        Vector2 to,
+        bool penetrating,
+        List<Vector3Int> cells)
+    {
+        cells.Clear();
+
+        Vector3Int current = PointToCell(from);
+        Vector3Int end = PointToCell(to);
+
+        if (IsRayBlocked(current, penetrating))
             return false;
 
-        float distance = Vector3Int.Distance(
-            moveScr.CurrentCell,
-            chapter.CurrentCell
-        );
+        Vector2 delta = to - from;
 
-        return distance <= shoulderDistance;
-    }
+        int stepX = delta.x > 0f ? 1 :
+                    delta.x < 0f ? -1 : 0;
 
-    // ==================================================
-    // GRID TRAVERSAL
-    // ==================================================
+        int stepY = delta.y > 0f ? 1 :
+                    delta.y < 0f ? -1 : 0;
 
-    // Повертає всі клітинки, яких торкається
-    // пряма між центрами двох клітинок.
-    //
-    // При проходженні точно через кут
-    // перевіряються обидві сусідні клітинки.
-    private IEnumerable<Vector3Int> GetLineCells(
-        Vector3Int from,
-        Vector3Int to)
-    {
-        int x = from.x;
-        int y = from.y;
+        float tDeltaX = stepX == 0
+            ? float.PositiveInfinity
+            : 1f / Mathf.Abs(delta.x);
 
-        int dx = to.x - from.x;
-        int dy = to.y - from.y;
+        float tDeltaY = stepY == 0
+            ? float.PositiveInfinity
+            : 1f / Mathf.Abs(delta.y);
 
-        int nx = Mathf.Abs(dx);
-        int ny = Mathf.Abs(dy);
+        float boundaryX = stepX > 0
+            ? current.x + 1f
+            : current.x;
 
-        int signX = dx > 0 ? 1 : dx < 0 ? -1 : 0;
-        int signY = dy > 0 ? 1 : dy < 0 ? -1 : 0;
+        float boundaryY = stepY > 0
+            ? current.y + 1f
+            : current.y;
 
-        int ix = 0;
-        int iy = 0;
+        float tMaxX = stepX == 0
+            ? float.PositiveInfinity
+            : (boundaryX - from.x) / delta.x;
 
-        while (ix < nx || iy < ny)
+        float tMaxY = stepY == 0
+            ? float.PositiveInfinity
+            : (boundaryY - from.y) / delta.y;
+
+        int maxSteps =
+            Mathf.Abs(end.x - current.x) +
+            Mathf.Abs(end.y - current.y) + 2;
+
+        for (int i = 0; i < maxSteps; i++)
         {
-            long decision =
-                (1L + 2L * ix) * ny -
-                (1L + 2L * iy) * nx;
+            if (current == end)
+                return true;
 
-            if (decision == 0)
+            bool crossX = current.x != end.x;
+            bool crossY = current.y != end.y;
+
+            // Exact corner intersection.
+            if (crossX && crossY &&
+                Mathf.Abs(tMaxX - tMaxY) <= Epsilon)
             {
-                x += signX;
-                y += signY;
+                Vector3Int sideX = current +
+                    new Vector3Int(stepX, 0, 0);
 
-                ix++;
-                iy++;
+                Vector3Int sideY = current +
+                    new Vector3Int(0, stepY, 0);
+
+                // Do not shoot through closed corners.
+                if (IsRayBlocked(sideX, penetrating) ||
+                    IsRayBlocked(sideY, penetrating))
+                    return false;
+
+                current.x += stepX;
+                current.y += stepY;
+
+                tMaxX += tDeltaX;
+                tMaxY += tDeltaY;
             }
-            else if (decision < 0)
+            else if (crossX &&
+                     (!crossY || tMaxX < tMaxY))
             {
-                x += signX;
-                ix++;
+                current.x += stepX;
+                tMaxX += tDeltaX;
             }
             else
             {
-                y += signY;
-                iy++;
+                current.y += stepY;
+                tMaxY += tDeltaY;
             }
 
-            yield return new Vector3Int(x, y, 0);
-        }
-    }
-
-    // Перевірка кута при діагональному
-    // переході між клітинками.
-    private bool IsCornerBlocked(Vector3Int previous, Vector3Int current)
-    {
-        int dx = current.x - previous.x;
-        int dy = current.y - previous.y;
-
-        if (dx == 0 || dy == 0)
-            return false;
-
-        Vector3Int sideX = previous +
-            new Vector3Int(dx, 0, 0);
-
-        Vector3Int sideY = previous +
-            new Vector3Int(0, dy, 0);
-
-        return solidmap.HasTile(sideX) ||
-               solidmap.HasTile(sideY);
-    }
-
-    private bool HasClearLine(
-    Vector3Int from,
-    Vector3Int to)
-    {
-        Vector3Int previous = from;
-
-        foreach (Vector3Int cell in GetLineCells(from, to))
-        {
-            bool isWall = solidmap.HasTile(cell);
-
-            if (!tilemap.HasTile(cell) && !isWall)
+            if (IsRayBlocked(current, penetrating))
                 return false;
 
-            if (!IsPenetrating())
-            {
-                if (isWall ||
-                    IsCornerBlocked(previous, cell))
-                {
-                    return false;
-                }
-            }
-
-            previous = cell;
+            cells.Add(current);
         }
 
-        return true;
+        return current == end;
     }
 
     // ==================================================
-    // SHOT SIMULATION
+    // PEEK POSITIONS
     // ==================================================
 
-    // Єдине джерело розрахунку пострілу.
-    //
-    // Використовується для:
-    // - зони стрільби;
-    // - вибору цілі;
-    // - шансу влучання;
-    // - фактичного нанесення шкоди.
-    private ShotResult TracePath(Vector3Int from, Vector3Int to, Vector3Int realTarget, bool shooterPeeking, bool targetPeeking)
+    private List<Vector2> GetPeekPositions(
+        Vector3Int origin,
+        Vector3Int target,
+        bool penetrating)
     {
-        ShotResult result = new ShotResult
-        {
-            shotOrigin = from,
-            shotTarget = to,
+        Vector2 center = CellCenter(origin);
 
-            shooterPeeking = shooterPeeking,
-            targetPeeking = targetPeeking
-        };
+        List<Vector2> positions =
+            new List<Vector2> { center };
 
-        if (!HasClearLine(from, to))
-        {
-            result.blocked = true;
-            return result;
-        }
+        if (!allowPeeking ||
+            penetrating ||
+            peekOffset <= 0f)
+            return positions;
 
-        float livingCover = 0f;
-
-        HashSet<ChapterMoveScr> processed =
-            new HashSet<ChapterMoveScr>();
-
-        occupiedCells.TryGetValue(
-            realTarget,
-            out ChapterMoveScr targetChapter
+        // Keep the firing point inside its own cell.
+        float offset = Mathf.Min(
+            peekOffset,
+            0.499f
         );
 
-        foreach (Vector3Int cell in GetLineCells(from, to))
+        Vector3Int toTarget = target - origin;
+
+        foreach (Vector3Int direction in CardinalDirections)
         {
+            Vector3Int wall = origin + direction;
+
+            if (!solidmap.HasTile(wall))
+                continue;
+
+            // Wall must face the target.
+            if (Vector3.Dot(
+                    (Vector3)direction,
+                    (Vector3)toTarget) <= 0f)
+                continue;
+
+            Vector3Int side = new Vector3Int(
+                -direction.y,
+                direction.x,
+                0
+            );
+
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                Vector3Int peekDirection = side * sign;
+
+                Vector3Int adjacent =
+                    origin + peekDirection;
+
+                Vector3Int wallEdge =
+                    wall + peekDirection;
+
+                // Only actual wall edges are valid.
+                if (!IsFloor(adjacent) ||
+                    !IsFloor(wallEdge))
+                    continue;
+
+                Vector2 point = center +
+                    new Vector2(
+                        peekDirection.x,
+                        peekDirection.y
+                    ) * offset;
+
+                if (!positions.Contains(point))
+                    positions.Add(point);
+            }
+        }
+
+        return positions;
+    }
+
+    // ==================================================
+    // LIVING COVER
+    // ==================================================
+
+    private float CollectLivingCover(
+        List<Vector3Int> cells,
+        Vector3Int target,
+        List<ShotHit> hits)
+    {
+        float cover = 0f;
+
+        foreach (Vector3Int cell in cells)
+        {
+            if (cell == target)
+                continue;
+
             if (!occupiedCells.TryGetValue(
                     cell,
                     out ChapterMoveScr chapter))
                 continue;
 
             if (chapter == null ||
-                chapter == moveScr ||
-                chapter == targetChapter ||
                 IsShoulder(chapter))
-                continue;
-
-            if (!processed.Add(chapter))
                 continue;
 
             ChapterScr state =
@@ -623,186 +614,213 @@ public class ChapterAttackScr : MonoBehaviour
             if (state == null)
                 continue;
 
-            float chance = CalculateChance(
-                chapter.CurrentCell,
-                livingCover,
-                0f
-            );
-
-            result.hits.Add(
-                new ShotHit(
-                    state,
-                    chapter.CurrentCell,
-                    chance
-                )
-            );
-
-            livingCover += Mathf.Max(
-                0f,
-                chapterCoverPenalty
-            );
-        }
-
-        float tacticalCover = targetPeeking
-            ? peekCoverPenalty
-            : 0f;
-
-        result.targetChance = CalculateChance(
-            realTarget,
-            livingCover,
-            tacticalCover
-        );
-
-        if (targetChapter != null)
-        {
-            if (IsShoulder(targetChapter))
+            if (hits != null)
             {
-                result.targetChance = 0f;
-                return result;
-            }
-
-            ChapterScr state =
-                targetChapter.GetComponent<ChapterScr>();
-
-            if (state != null)
-            {
-                result.hits.Add(
+                hits.Add(
                     new ShotHit(
                         state,
-                        realTarget,
-                        result.targetChance
+                        CalculateChance(cell, cover, 0f)
                     )
                 );
             }
+
+            cover += chapterCoverPenalty;
         }
 
-        return result;
-    }
-    private ShotResult TraceShot(Vector3Int target)
-    {
-        ShotResult blockedResult = new ShotResult
-        {
-            blocked = true,
-            targetChance = 0f
-        };
-
-        if (activeWeapon == null ||
-            solidmap == null ||
-            tilemap == null)
-            return blockedResult;
-
-        target.z = 0;
-
-        Vector3Int origin = moveScr.CurrentCell;
-        origin.z = 0;
-
-        if (target == origin ||
-            solidmap.HasTile(target) ||
-            !tilemap.HasTile(target))
-            return blockedResult;
-
-        // 1. DIRECT SHOT
-        // Якщо пряма видимість є,
-        // виглядання не потрібне.
-
-        if (HasClearLine(origin, target))
-        {
-            return TracePath(
-                origin,
-                target,
-                target,
-                false,
-                false
-            );
-        }
-
-        if (!allowPeeking)
-            return blockedResult;
-
-        // 2. PEEK POSITIONS
-
-        List<Vector3Int> shooterPositions =
-            GetPeekCells(origin, target);
-
-        List<Vector3Int> targetPositions =
-            GetPeekCells(target, origin);
-
-        // Реальні позиції також є кандидатами.
-        shooterPositions.Insert(0, origin);
-        targetPositions.Insert(0, target);
-
-        ShotResult bestResult = null;
-
-        // 3. CHECK POSSIBLE TRAJECTORIES
-
-        foreach (Vector3Int from in shooterPositions)
-        {
-            foreach (Vector3Int to in targetPositions)
-            {
-                if (from == to)
-                    continue;
-
-                bool shooterPeeking = from != origin;
-                bool targetPeeking = to != target;
-
-                if (!shooterPeeking && !targetPeeking)
-                    continue;
-
-                // Якщо з позиції стрільця видно
-                // реальну ціль, не потрібно
-                // використовувати її PeekCell.
-                if (targetPeeking &&
-                    HasClearLine(from, target))
-                    continue;
-
-                if (!HasClearLine(from, to))
-                    continue;
-
-                ShotResult candidate = TracePath(
-                    from,
-                    to,
-                    target,
-                    shooterPeeking,
-                    targetPeeking
-                );
-
-                if (candidate.blocked)
-                    continue;
-
-                if (bestResult == null ||
-                    candidate.targetChance >
-                    bestResult.targetChance)
-                {
-                    bestResult = candidate;
-                }
-            }
-        }
-
-        // 4. RESULT
-
-        return bestResult ?? blockedResult;
+        return cover;
     }
 
     // ==================================================
-    // PUBLIC ATTACK API
+    // VISIBILITY AND SHOT SIMULATION
+    // ==================================================
+
+    private ShotResult TraceShot(Vector3Int target)
+    {
+        target.z = 0;
+
+        Vector3Int origin = moveScr.CurrentCell;
+
+        if (activeWeapon == null ||
+            target == origin ||
+            !IsFloor(target))
+            return null;
+
+        occupiedCells.TryGetValue(
+            target,
+            out ChapterMoveScr targetChapter
+        );
+
+        if (IsShoulder(targetChapter))
+            return null;
+
+        bool penetrating = IsPenetrating();
+
+        List<Vector2> origins = GetPeekPositions(
+            origin,
+            target,
+            penetrating
+        );
+
+        Vector2 targetCenter = CellCenter(target);
+
+        ShotResult bestResult = null;
+
+        List<Vector3Int> rayCells =
+            new List<Vector3Int>();
+
+        List<Vector3Int> bestRayCells =
+            new List<Vector3Int>();
+
+        float radius = Mathf.Clamp(
+            targetExposureRadius,
+            0f,
+            0.49f
+        );
+
+        foreach (Vector2 from in origins)
+        {
+            int visiblePoints = 0;
+
+            float bestLivingCover =
+                float.PositiveInfinity;
+
+            float bestPointDistance =
+                float.PositiveInfinity;
+
+            Vector2 bestPoint = targetCenter;
+
+            bestRayCells.Clear();
+
+            // Calculate the visible part of the target.
+            foreach (Vector2 offset in ExposurePoints)
+            {
+                Vector2 to =
+                    targetCenter + offset * radius;
+
+                if (!TraceRay(
+                        from,
+                        to,
+                        penetrating,
+                        rayCells))
+                    continue;
+
+                visiblePoints++;
+
+                float livingCover =
+                    CollectLivingCover(
+                        rayCells,
+                        target,
+                        null
+                    );
+
+                float pointDistance =
+                    (to - targetCenter).sqrMagnitude;
+
+                // Prefer less living cover.
+                // With equal cover prefer target center.
+                bool betterRay =
+                    livingCover < bestLivingCover ||
+                    (Mathf.Approximately(
+                        livingCover,
+                        bestLivingCover
+                    ) &&
+                    pointDistance < bestPointDistance);
+
+                if (!betterRay)
+                    continue;
+
+                bestLivingCover = livingCover;
+                bestPointDistance = pointDistance;
+                bestPoint = to;
+
+                bestRayCells.Clear();
+                bestRayCells.AddRange(rayCells);
+            }
+
+            // Completely hidden target.
+            if (visiblePoints == 0)
+                continue;
+
+            float visibility =
+                (float)visiblePoints /
+                ExposurePoints.Length;
+
+            float tacticalCover =
+                (1f - visibility) *
+                maxCoverPenalty;
+
+            float chance = CalculateChance(
+                target,
+                bestLivingCover,
+                tacticalCover
+            );
+
+            // Keep the most effective firing position.
+            if (bestResult != null &&
+                chance <= bestResult.targetChance)
+                continue;
+
+            ShotResult result = new ShotResult
+            {
+                from = from,
+                to = bestPoint,
+                visibility = visibility,
+                targetChance = chance
+            };
+
+            // Save actual intermediate targets.
+            CollectLivingCover(
+                bestRayCells,
+                target,
+                result.hits
+            );
+
+            if (targetChapter != null)
+            {
+                ChapterScr state =
+                    targetChapter.GetComponent<ChapterScr>();
+
+                if (state != null)
+                {
+                    result.hits.Add(
+                        new ShotHit(state, chance)
+                    );
+                }
+            }
+
+            bestResult = result;
+        }
+
+        return bestResult;
+    }
+
+    // ==================================================
+    // PUBLIC API
     // ==================================================
 
     public float GetHitChance(Vector3Int target)
     {
-        if (activeWeapon == null)
+        if (activeWeapon == null ||
+            battle == null)
             return 0f;
 
         RefreshOccupiedCells();
 
         ShotResult result = TraceShot(target);
 
-        return result.blocked
-            ? 0f
-            : result.targetChance;
+        return result != null
+            ? result.targetChance
+            : 0f;
     }
 
     public bool IsTargetAvailable(Vector3Int target)
     {
+        if (activeWeapon == null ||
+            battle == null)
+            return false;
+
+        target.z = 0;
+
         RefreshOccupiedCells();
 
         if (!IsValidTarget(target))
@@ -810,68 +828,60 @@ public class ChapterAttackScr : MonoBehaviour
 
         ShotResult result = TraceShot(target);
 
-        return !result.blocked &&
+        return result != null &&
                result.targetChance > 0f;
     }
 
-    // ==================================================
-    // FIRE
-    // ==================================================
-
-    private void Fire(Vector3Int target)
+    // Useful for future UI and AI.
+    public float GetVisibility(Vector3Int target)
     {
-        if (!CanAttack() ||
-            activeWeapon == null)
-            return;
+        if (activeWeapon == null ||
+            battle == null)
+            return 0f;
 
         RefreshOccupiedCells();
 
-        if (!IsValidTarget(target))
-            return;
-
-        // Повторна перевірка безпосередньо
-        // перед виконанням пострілу.
         ShotResult result = TraceShot(target);
 
-        if (result.blocked ||
+        return result != null
+            ? result.visibility
+            : 0f;
+    }
+
+    // ==================================================
+    // FIRE AND DAMAGE
+    // ==================================================
+
+    private void Fire(ShotResult result)
+    {
+        if (!CanAttack() ||
+            activeWeapon == null ||
+            result == null ||
             result.targetChance <= 0f)
-        {
-            hasPreview = false;
-            Redraw();
             return;
-        }
 
-        // Зберігаємо характеристики зброї.
-        // Події можуть змінити поточний стан атаки.
         int baseDamage = activeWeapon.damage;
-
-        Vector3 from =
-            tilemap.GetCellCenterWorld(
-                moveScr.CurrentCell
-            );
-
-        Vector3 to =
-            tilemap.GetCellCenterWorld(target);
-
-        // Для нагріву атакуючої кібернетики.
-        OnFired?.Invoke();
-
-        // Усі шанси вже розраховані.
-        // Смерть першого персонажа не змінює
-        // траєкторію поточного пострілу.
-        foreach (ShotHit hit in result.hits)
-        {
-            ResolveHit(hit, baseDamage);
-        }
 
         if (debugAttack)
         {
             Debug.DrawLine(
-                from,
-                to,
+                GridToWorld(result.from),
+                GridToWorld(result.to),
                 Color.red,
                 3f
             );
+
+            Debug.Log(
+                $"Visibility: {result.visibility:P0} | " +
+                $"Accuracy: {result.targetChance:P0}"
+            );
+        }
+
+        OnFired?.Invoke();
+
+        foreach (ShotHit hit in result.hits)
+        {
+            ResolveHit(hit, baseDamage);
         }
 
         FinishAttack();
@@ -895,54 +905,44 @@ public class ChapterAttackScr : MonoBehaviour
             hit.chance >= 1f ||
             roll < hit.chance;
 
-        if (critical)
+        if (!successful)
         {
-            int damage = Mathf.RoundToInt(
+            if (debugAttack)
+                Debug.Log($"MISS: {hit.chapter.name}");
+
+            return;
+        }
+
+        int damage = critical
+            ? Mathf.RoundToInt(
                 baseDamage * criticalMultiplier
-            );
+            )
+            : baseDamage;
 
-            hit.chapter.TakeDamage(damage);
+        hit.chapter.TakeDamage(damage);
 
-            if (debugAttack)
-            {
-                Debug.Log(
-                    $"CRITICAL | {hit.chapter.name} | " +
-                    $"{damage} damage | " +
-                    $"{hit.chance * 100f:F1}%"
-                );
-            }
-        }
-        else if (successful)
+        if (debugAttack)
         {
-            hit.chapter.TakeDamage(baseDamage);
+            string type = critical
+                ? "CRITICAL"
+                : "HIT";
 
-            if (debugAttack)
-            {
-                Debug.Log(
-                    $"HIT | {hit.chapter.name} | " +
-                    $"{baseDamage} damage | " +
-                    $"{hit.chance * 100f:F1}%"
-                );
-            }
-        }
-        else if (debugAttack)
-        {
             Debug.Log(
-                $"MISS | {hit.chapter.name} | " +
-                $"{hit.chance * 100f:F1}%"
+                $"{type}: {hit.chapter.name} | " +
+                $"Damage: {damage}"
             );
         }
     }
 
     private void FinishAttack()
     {
-        chaperScr.initiative = Mathf.Max(
+        chapterScr.initiative = Mathf.Max(
             0,
-            chaperScr.initiative - 1
+            chapterScr.initiative - 1
         );
 
-        chaperScr.TickEffects(EffectTime.onAttack);
-        chaperScr.ApplyEffect();
+        chapterScr.TickEffects(EffectTime.onAttack);
+        chapterScr.ApplyEffect();
 
         CancelAttack();
 
@@ -955,10 +955,8 @@ public class ChapterAttackScr : MonoBehaviour
 
     private Color GetChanceColor(float chance)
     {
-        chance = Mathf.Clamp(chance, 0f, 2f);
-
         return Color.HSVToRGB(
-            chance / 3f,
+            Mathf.Clamp(chance, 0f, 2f) / 3f,
             1f,
             1f
         );
@@ -969,7 +967,8 @@ public class ChapterAttackScr : MonoBehaviour
         Tile tile,
         Color color)
     {
-        if (tile == null) return;
+        if (tile == null)
+            return;
 
         battle.highlightmap.SetTile(cell, tile);
 
@@ -985,29 +984,53 @@ public class ChapterAttackScr : MonoBehaviour
 
     private void ClearHighlights()
     {
-        if (battle == null ||
-            battle.highlightmap == null)
+        if (battle != null &&
+            battle.highlightmap != null)
         {
-            drawnCells.Clear();
-            return;
-        }
+            foreach (Vector3Int cell in drawnCells)
+            {
+                battle.highlightmap.SetTileFlags(
+                    cell,
+                    TileFlags.None
+                );
 
-        foreach (Vector3Int cell in drawnCells)
-        {
-            battle.highlightmap.SetTileFlags(
-                cell,
-                TileFlags.None
-            );
+                battle.highlightmap.SetColor(
+                    cell,
+                    Color.white
+                );
 
-            battle.highlightmap.SetColor(
-                cell,
-                Color.white
-            );
-
-            battle.highlightmap.SetTile(cell, null);
+                battle.highlightmap.SetTile(cell, null);
+            }
         }
 
         drawnCells.Clear();
+    }
+
+    private void DrawAttackCell(Vector3Int cell)
+    {
+        if (!IsFloor(cell) ||
+            cell == moveScr.CurrentCell)
+            return;
+
+        ShotResult result = TraceShot(cell);
+
+        if (result == null ||
+            result.targetChance <= 0f)
+            return;
+
+        int tileIndex = 4;
+
+        if (occupiedCells.ContainsKey(cell))
+            tileIndex = 3;
+
+        if (hasPreview && targetCell == cell)
+            tileIndex = 0;
+
+        SetHighlight(
+            cell,
+            battle.tiles[tileIndex],
+            GetChanceColor(result.targetChance)
+        );
     }
 
     private void Redraw()
@@ -1016,19 +1039,15 @@ public class ChapterAttackScr : MonoBehaviour
 
         if (!aimingAttack ||
             activeWeapon == null ||
-            solidmap == null ||
             battle.highlightmap == null ||
             battle.tiles == null ||
             battle.tiles.Length < 5)
             return;
 
-        // Оновлюємо позиції лише один раз
-        // на все перемальовування.
         RefreshOccupiedCells();
 
         Vector3Int origin = moveScr.CurrentCell;
 
-        // Зона ефективності зброї.
         for (int x = -maxVisualRadius;
              x <= maxVisualRadius;
              x++)
@@ -1037,67 +1056,22 @@ public class ChapterAttackScr : MonoBehaviour
                  y <= maxVisualRadius;
                  y++)
             {
-                Vector3Int cell = origin +
-                    new Vector3Int(x, y, 0);
-
-                if (cell == origin)
-                    continue;
-
-                if (!tilemap.HasTile(cell) ||
-                    solidmap.HasTile(cell))
-                    continue;
-
-                ShotResult result = TraceShot(cell);
-
-                if (result.blocked ||
-                    result.targetChance <= 0f)
-                    continue;
-
-                SetHighlight(
-                    cell,
-                    battle.tiles[4],
-                    GetChanceColor(result.targetChance)
+                DrawAttackCell(
+                    origin + new Vector3Int(x, y, 0)
                 );
             }
         }
 
-        // Підсвітка доступних персонажів.
+        // Preserve highlighting of distant units.
         foreach (var pair in occupiedCells)
         {
-            Vector3Int cell = pair.Key;
-            ChapterMoveScr chapter = pair.Value;
+            Vector3Int offset = pair.Key - origin;
 
-            if (chapter == null ||
-                IsShoulder(chapter))
+            if (Mathf.Abs(offset.x) <= maxVisualRadius &&
+                Mathf.Abs(offset.y) <= maxVisualRadius)
                 continue;
 
-            ShotResult result = TraceShot(cell);
-
-            if (result.blocked ||
-                result.targetChance <= 0f)
-                continue;
-
-            SetHighlight(
-                cell,
-                battle.tiles[3],
-                GetChanceColor(result.targetChance)
-            );
-        }
-
-        // Обрана ціль.
-        if (hasPreview)
-        {
-            ShotResult result = TraceShot(targetCell);
-
-            if (!result.blocked &&
-                result.targetChance > 0f)
-            {
-                SetHighlight(
-                    targetCell,
-                    battle.tiles[0],
-                    GetChanceColor(result.targetChance)
-                );
-            }
+            DrawAttackCell(pair.Key);
         }
     }
 }
