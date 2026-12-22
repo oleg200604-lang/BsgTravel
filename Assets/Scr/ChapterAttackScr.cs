@@ -1128,7 +1128,24 @@ public class ChapterAttackScr : MonoBehaviour
         {
             if (!chapterScr.SpendInitiative(actionCost))
                 return;
+            ChapterReactionScr.NotifyAttackStarted(battle, moveScr);
 
+            if (chapterScr.IsDead || chapterScr.IsCritical ||  chapterScr.isStan || battle.battleOver)
+            {
+                FinishAttack();
+                return;
+            }
+
+            RefreshOccupiedCells();
+
+            result = TraceShot(target, firedWeapon);
+
+            if (result == null ||
+                result.targetChance <= 0f)
+            {
+                FinishAttack();
+                return;
+            }
             // One event per attack, not per projectile.
             OnFired?.Invoke();
 
@@ -1175,6 +1192,143 @@ public class ChapterAttackScr : MonoBehaviour
             chapterScr.ConsumeBoost(firedWeapon);
 
             FinishAttack();
+        }
+        finally
+        {
+            isFiring = false;
+        }
+    }
+    private float ModifyReactionChance(
+    float chance,
+    WeaponData weapon)
+    {
+        chance *= Mathf.Max(
+            0f,
+            weapon.reaction.accuracyMultiplier
+        );
+
+        if (weapon.IsElectromagnetic &&
+            weapon.electromagnetic.guaranteedHit)
+        {
+            chance = Mathf.Max(1f, chance);
+        }
+
+        return Mathf.Clamp(
+            chance,
+            0f,
+            CanCritical(weapon) ? 2f : 1f
+        );
+    }
+
+    public bool TryReactionAttack(  Vector3Int target,  WeaponData weapon)
+    {
+        if (!IsInitialized() ||
+            weapon == null ||
+            !weapon.reaction.enabled ||
+            isFiring ||
+            battle.battleOver ||
+            moveScr.IsMoving ||
+            chapterScr.IsDead ||
+            chapterScr.IsCritical ||
+            chapterScr.isStan)
+            return false;
+
+        target.z = 0;
+
+        RefreshOccupiedCells();
+        RefreshProvocateurs(weapon);
+
+        if (!IsBasicTarget(target, weapon))
+            return false;
+
+        if (availableProvocateurs.Count > 0 &&
+            !availableProvocateurs.Contains(target))
+            return false;
+
+        ShotResult result = TraceShot(target, weapon);
+
+        if (result == null ||
+            ModifyReactionChance(
+                result.targetChance,
+                weapon
+            ) <= 0f)
+            return false;
+
+        int damage = Mathf.Max(
+            0,
+            Mathf.RoundToInt(
+                chapterScr.GetWeaponDamage(weapon) *
+                weapon.reaction.damageMultiplier
+            )
+        );
+
+        isFiring = true;
+
+        try
+        {
+            int attacks = Mathf.Max(
+                1,
+                weapon.numberOfAttacks
+            );
+
+            for (int i = 0; i < attacks; i++)
+            {
+                if (chapterScr.IsDead ||
+                    chapterScr.IsCritical ||
+                    chapterScr.isStan ||
+                    battle.battleOver)
+                    break;
+
+                RefreshOccupiedCells();
+
+                if (!IsBasicTarget(target, weapon))
+                    break;
+
+                result = TraceShot(target, weapon);
+
+                if (result == null)
+                    break;
+
+                result.targetChance =
+                    ModifyReactionChance(
+                        result.targetChance,
+                        weapon
+                    );
+
+                if (result.targetChance <= 0f)
+                    break;
+
+                for (int j = 0; j < result.hits.Count; j++)
+                {
+                    ShotHit hit = result.hits[j];
+
+                    hit.chance = ModifyReactionChance(
+                        hit.chance,
+                        weapon
+                    );
+
+                    result.hits[j] = hit;
+                }
+
+                ExecuteShot(
+                    result,
+                    weapon,
+                    damage
+                );
+            }
+
+            chapterScr.ConsumeBoost(weapon);
+
+            if (!chapterScr.IsDead)
+            {
+                chapterScr.TickEffects(
+                    EffectTime.onAttack
+                );
+
+                chapterScr.ApplyEffect();
+            }
+
+            return true;
         }
         finally
         {
