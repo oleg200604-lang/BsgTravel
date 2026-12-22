@@ -1,80 +1,188 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Tilemaps;
-using System.Collections.Generic;
-using Unity.VisualScripting;
-
 
 [RequireComponent(typeof(ChapterScr))]
+[RequireComponent(typeof(ChapterMoveScr))]
+[RequireComponent(typeof(ChapterAttackScr))]
 public class ChapterCyberneticScr : MonoBehaviour
 {
+    // ==================================================
+    // REFERENCES
+    // ==================================================
+
     private ChapterScr chaper;
     private ChapterMoveScr moveScr;
     private ChapterAttackScr attackScr;
+
     private BattleManagerScr battle;
     private Tilemap tilemap;
 
-    private bool aimingCybernetic = false;  // обрана кібернетика чекає клік по цілі (ally / enemy)
-    private int selectedIndex = -1;
-    private CyberneticsData activeItem;     // кібернетика, яка зараз стріляє через ChapterAttackScr
+    // ==================================================
+    // STATE
+    // ==================================================
 
-    public void Initialize(Tilemap tilemaps, BattleManagerScr manager)
+    private bool aimingCybernetic;
+
+    private int selectedIndex = -1;
+
+    private CyberneticsData activeItem;
+
+    public bool IsAiming => aimingCybernetic;
+
+    // ==================================================
+    // INITIALIZATION
+    // ==================================================
+
+    public void Initialize(
+        Tilemap tilemaps,
+        BattleManagerScr manager)
     {
         tilemap = tilemaps;
         battle = manager;
+
         chaper = GetComponent<ChapterScr>();
         moveScr = GetComponent<ChapterMoveScr>();
+
+        if (attackScr != null)
+            attackScr.OnFired -= HandleAttackFired;
+
         attackScr = GetComponent<ChapterAttackScr>();
+
         attackScr.OnFired += HandleAttackFired;
     }
 
     private void Start()
     {
         chaper = GetComponent<ChapterScr>();
-        chaper.cybernetics.SystemCyberneyic();
+
+        chaper.InitializeCharacter();
     }
 
-    // ================= Керування зі сторони менеджера =================
+    private void OnDestroy()
+    {
+        if (attackScr != null)
+            attackScr.OnFired -= HandleAttackFired;
+    }
 
-    // кнопка кібернетики обрана
+    // ==================================================
+    // VALIDATION
+    // ==================================================
+
+    private CyberneticsData GetItem(int index)
+    {
+        if (chaper == null)
+            return null;
+
+        var items = chaper.cybernetics.cyberneticsitems;
+
+        if (items == null ||
+            index < 0 ||
+            index >= items.Count)
+            return null;
+
+        return items[index];
+    }
+
+    public bool CanUse(int index)
+    {
+        CyberneticsData item = GetItem(index);
+
+        if (item == null ||
+            item.cyberneticsType == CyberneticsType.passive)
+            return false;
+
+        if (!chaper.CanAct ||
+            chaper.IsRadioSuppressed)
+            return false;
+
+        return HasHeating(item);
+    }
+
+    private bool CanControl()
+    {
+        return battle != null &&
+               moveScr != null &&
+               !moveScr.IsMoving &&
+               battle.SelectedChapter == moveScr &&
+               battle.CanControlChapter(moveScr);
+    }
+
+    private bool HasHeating(CyberneticsData item)
+    {
+        return item != null &&
+               chaper.CanAddHeating(item.heating);
+    }
+
+    // ==================================================
+    // START CYBERNETIC
+    // ==================================================
+
     public void StartCybernetic(int index)
     {
-        if (moveScr.IsMoving) return;
-        if (index < 0 || index >= chaper.cybernetics.cyberneticsitems.Count) return;
+        if (!CanControl())
+            return;
 
-        CyberneticsData cybernatic = chaper.cybernetics.cyberneticsitems[index];
-        if (cybernatic == null || !HasHeating(cybernatic) || chaper.initiative <= 0)
+        CancelCybernetic();
+
+        if (!CanUse(index))
         {
-            battle.CommandCancel(); // перегрів, порожній слот або немає ініціативи
+            battle.CommandCancel();
+
             return;
         }
+
+        CyberneticsData item = GetItem(index);
+
         selectedIndex = index;
 
-        switch (cybernatic.cyberneticsType)
+        switch (item.cyberneticsType)
         {
-            case CyberneticsType.passive: // працює сама, команди не потребує
-                battle.CommandCancel();
-                break;
-
             case CyberneticsType.action:
-                ActionCybernetic(chaper, index);
-                battle.CommandCancel();
+
+                if (TryActionCybernetic(chaper, index))
+                    battle.FinishAction();
+                else
+                    battle.CommandCancel();
+
                 break;
 
             case CyberneticsType.attack:
-                activeItem = cybernatic;
-                attackScr.StartAttack(cybernatic.weapon);
+
+                if (item.weapon == null)
+                {
+                    battle.CommandCancel();
+
+                    return;
+                }
+
+                activeItem = item;
+
+                attackScr.StartAttack(item.weapon);
+
                 break;
 
             case CyberneticsType.support:
-                if (cybernatic.targetType == TargetType.self)
+
+                if (item.targetType == TargetType.self)
                 {
-                    ActionCybernetic(chaper, index);
-                    battle.FinishAction();
+                    if (TryActionCybernetic(chaper, index))
+                        battle.FinishAction();
+                    else
+                        battle.CommandCancel();
                 }
                 else
                 {
-                    aimingCybernetic = true; // ally / enemy: чекаємо клік по цілі
+                    aimingCybernetic = true;
                 }
+
+                break;
+
+            default:
+
+                battle.CommandCancel();
+
                 break;
         }
     }
@@ -86,194 +194,369 @@ public class ChapterCyberneticScr : MonoBehaviour
         activeItem = null;
     }
 
-    // клік по клітинці, поки обрана кібернетика
-    public void HandleCyberneticFinished(Vector3Int target)
+    // ==================================================
+    // TARGET SELECTION
+    // ==================================================
+
+    public void HandleCyberneticFinished(
+        Vector3Int target)
     {
-        if (moveScr.IsMoving || selectedIndex < 0) return;
+        if (!CanControl() ||
+            !CanUse(selectedIndex))
+            return;
+
         target.z = 0;
 
-        CyberneticsData cybernatic = chaper.cybernetics.cyberneticsitems[selectedIndex];
+        CyberneticsData item = GetItem(selectedIndex);
 
-        // attack-кібернетика цілиться і стріляє через ChapterAttackScr
-        if (cybernatic.cyberneticsType == CyberneticsType.attack)
+        if (item.cyberneticsType == CyberneticsType.attack)
         {
             attackScr.HandleAttackFinished(target);
+
             return;
         }
 
-        if (!aimingCybernetic) return;
+        if (!aimingCybernetic)
+            return;
 
-        ChapterMoveScr targetChapter = GetChapterAt(target);
-        if (targetChapter == null) return;
+        ChapterMoveScr targetChapter =
+            GetChapterAt(target);
 
-        bool ally = GetTeam(targetChapter) == GetTeam(moveScr);
-        if (cybernatic.targetType == TargetType.ally && !ally) return;
-        if (cybernatic.targetType == TargetType.enemy && ally) return;
+        if (targetChapter == null)
+            return;
 
-        Vector3 from = tilemap.GetCellCenterWorld(moveScr.CurrentCell);
-        Vector3 to = tilemap.GetCellCenterWorld(target);
-        if (Vector2.Distance(from, to) > cybernatic.range) return;
+        ChapterScr targetState =
+            targetChapter.GetComponent<ChapterScr>();
 
-        ActionCybernetic(targetChapter.GetComponent<ChapterScr>(), selectedIndex);
+        if (!IsValidTarget(targetState, item))
+            return;
 
-        battle.FinishAction();
-    }
-
-    // постріл кібернетикою зроблено: нагрів
-    private void HandleAttackFired()
-    {
-        if (activeItem == null) return;
-        chaper.cybernetics.heating += activeItem.heating;
-        activeItem = null;
-    }
-
-    // ================= Кастомізація =================
-
-    // вставити кібернетику в персонажа; false - електромережа не дозволяє
-    public bool InstallCybernetic(CyberneticsData cybernatic)
-    {
-        if (cybernatic == null || !chaper.cybernetics.CanInstallCyberneyic(cybernatic)) return false;
-        chaper.cybernetics.InstallCyberneyic(cybernatic);
-        chaper.ApplyEffect(); // оновити passive-бонуси
-        return true;
-    }
-
-    // ================= Дії =================
-
-    // chapters - ціль дії (для self - сам персонаж)
-    public void ActionCybernetic(ChapterScr chapters, int index)
-    {
-        if (index >= 0 && index < chaper.cybernetics.cyberneticsitems.Count)
+        if (TryActionCybernetic(
+                targetState,
+                selectedIndex))
         {
-            CyberneticsData cybernatic = chaper.cybernetics.cyberneticsitems[index];
-            if (cybernatic == null) return;
-
-            switch (cybernatic.cyberneticsType)
-            {
-                case CyberneticsType.passive:
-                    // бонус рахується в ChapterScr.ApplyEffect (PassiveSystemCyberneyic),
-                    // інакше ApplyEffect щоразу його обнуляє
-                    break;
-
-                case CyberneticsType.action:
-                    ActionCybernetic(chaper, index);
-                    battle.FinishAction();
-                    break;
-
-                case CyberneticsType.attack:
-                    // стріляє через ChapterAttackScr, див. StartCybernetic
-                    break;
-
-                case CyberneticsType.support:
-                    switch (cybernatic.targetType)
-                    {
-                        case TargetType.self:
-                            UseEffect(chaper, cybernatic);
-                            break;
-                        case TargetType.ally:
-                            UseEffect(chapters, cybernatic);
-                            break;
-                        case TargetType.enemy:
-                            UseEffect(chapters, cybernatic);
-                            break;
-                        case TargetType.area:
-                            break; // ще не реалізовано
-                    }
-                    break;
-
-            }
+            battle.FinishAction();
         }
     }
 
-    // чи можна використати кібернетику зараз (для UI)
-    public bool CanUse(int index)
+    private bool IsValidTarget(
+        ChapterScr target,
+        CyberneticsData item)
     {
-        if (index < 0 || index >= chaper.cybernetics.cyberneticsitems.Count) return false;
-        CyberneticsData cybernatic = chaper.cybernetics.cyberneticsitems[index];
-        return cybernatic != null && HasHeating(cybernatic) && chaper.initiative > 0;
+        if (target == null ||
+            target.IsDead ||
+            item == null)
+            return false;
+
+        if (item.cyberneticsType == CyberneticsType.action)
+            return target == chaper;
+
+        if (item.targetType == TargetType.self)
+            return target == chaper;
+
+        if (item.targetType == TargetType.area)
+            return false;
+
+        ChapterMoveScr targetMove =
+            target.GetComponent<ChapterMoveScr>();
+
+        if (targetMove == null)
+            return false;
+
+        TeamScr ownerTeam = GetTeam(moveScr);
+        TeamScr targetTeam = GetTeam(targetMove);
+
+        if (ownerTeam == null || targetTeam == null)
+            return false;
+
+        bool ally = ownerTeam == targetTeam;
+
+        if (item.targetType == TargetType.ally && !ally)
+            return false;
+
+        if (item.targetType == TargetType.enemy && ally)
+            return false;
+
+        Vector3 from = tilemap.GetCellCenterWorld(
+            moveScr.CurrentCell
+        );
+
+        Vector3 to = tilemap.GetCellCenterWorld(
+            targetMove.CurrentCell
+        );
+
+        return Vector2.Distance(from, to) <= item.range;
     }
 
-    private bool HasHeating(CyberneticsData cybernatic)
+    // ==================================================
+    // CYBERNETIC ACTION
+    // ==================================================
+
+    public void ActionCybernetic(
+        ChapterScr target,
+        int index)
     {
-        return chaper.cybernetics.heating + cybernatic.heating <= chaper.cybernetics.heatingMax;
+        TryActionCybernetic(target, index);
     }
 
-    // ефект на ціль + нагрів власника
-    private void UseEffect(ChapterScr target, CyberneticsData cybernatic)
+    public bool TryActionCybernetic(
+        ChapterScr target,
+        int index)
     {
-        if (!HasHeating(cybernatic) || chaper.initiative <= 0) return;
-        target.AddEffect(cybernatic.effect.Clone());
-        target.ApplyEffect();
-        chaper.cybernetics.heating += cybernatic.heating;
-        chaper.initiative--;
+        if (!CanControl() || !CanUse(index))
+            return false;
+
+        CyberneticsData item = GetItem(index);
+
+        switch (item.cyberneticsType)
+        {
+            case CyberneticsType.action:
+
+                return UseEffect(chaper, item);
+
+            case CyberneticsType.support:
+
+                if (!IsValidTarget(target, item))
+                    return false;
+
+                return UseEffect(target, item);
+
+            default:
+
+                return false;
+        }
     }
+
+    private bool UseEffect(
+        ChapterScr target,
+        CyberneticsData item)
+    {
+        if (target == null ||
+            item == null ||
+            item.effect == null ||
+            !chaper.CanAct ||
+            chaper.IsRadioSuppressed ||
+            !HasHeating(item))
+            return false;
+
+        Effect effect = item.effect.Clone();
+
+        effect.source = chaper;
+
+        if (!target.CanReceiveEffect(effect))
+            return false;
+
+        // Spend action before applying the effect.
+        // Important for Adrenalin and self-stun.
+        if (!chaper.SpendInitiative())
+            return false;
+
+        if (!chaper.AddHeating(item.heating))
+        {
+            chaper.initiative++;
+
+            return false;
+        }
+
+        target.TryAddEffect(effect);
+
+        return true;
+    }
+
+    // ==================================================
+    // ATTACK CYBERNETIC
+    // ==================================================
+
+    private void HandleAttackFired()
+    {
+        if (activeItem == null)
+            return;
+
+        CyberneticsData item = activeItem;
+
+        activeItem = null;
+
+        // ChapterAttackScr spends initiative.
+        // Here we only add cybernetic heating.
+        chaper.AddHeating(
+            item.heating,
+            true
+        );
+    }
+
+    // ==================================================
+    // CUSTOMIZATION
+    // ==================================================
+
+    public bool InstallCybernetic(CyberneticsData item)
+    {
+        if (item == null || chaper == null)
+            return false;
+
+        if (!chaper.cybernetics.CanInstallCyberneyic(item))
+            return false;
+
+        chaper.cybernetics.InstallCyberneyic(item);
+
+        chaper.ApplyEffect();
+
+        return true;
+    }
+
+    // ==================================================
+    // TEAM AND TARGET HELPERS
+    // ==================================================
 
     private ChapterMoveScr GetChapterAt(Vector3Int cell)
     {
-        foreach (var team in battle.teams)
-            foreach (var chapter in team.chapter)
-                if (chapter.CurrentCell == cell) return chapter;
+        foreach (TeamScr team in battle.teams)
+        {
+            if (team == null)
+                continue;
+
+            foreach (ChapterMoveScr chapter in team.chapter)
+            {
+                if (chapter == null ||
+                    chapter.CurrentCell != cell)
+                    continue;
+
+                ChapterScr state =
+                    chapter.GetComponent<ChapterScr>();
+
+                if (state != null && !state.IsDead)
+                    return chapter;
+            }
+        }
+
         return null;
     }
 
     private TeamScr GetTeam(ChapterMoveScr chapter)
     {
-        foreach (var team in battle.teams)
-            if (team.chapter.Contains(chapter)) return team;
+        foreach (TeamScr team in battle.teams)
+        {
+            if (team != null &&
+                team.chapter.Contains(chapter))
+                return team;
+        }
+
         return null;
     }
 }
 
-[System.Serializable]
+// ======================================================
+// CYBERNETIC NETWORK
+// ======================================================
+
+[Serializable]
 public class Cybernetics
 {
-    public int heating = 0, heatingMax = 3;
-    public int cooling = 1, electricity = 5;
-    public List<CyberneticsData> cyberneticsitems;
+    public int heating = 0;
+    public int heatingMax = 3;
+
+    public int cooling = 1;
+    public int electricity = 5;
+
+    public List<CyberneticsData> cyberneticsitems =
+        new List<CyberneticsData>();
+
+    [NonSerialized]
+    private bool initialized;
+
+    // ==================================================
+    // INITIALIZATION
+    // ==================================================
+
     public void SystemCyberneyic()
     {
-        for (int i = 0; i < cyberneticsitems.Count; i++)
+        if (initialized)
+            return;
+
+        initialized = true;
+
+        if (cyberneticsitems == null)
         {
-            if (cyberneticsitems[i] == null) continue;
-            heatingMax += cyberneticsitems[i].heatingMax;
-            cooling += cyberneticsitems[i].cooling;
-            electricity += cyberneticsitems[i].electricity;
+            cyberneticsitems =
+                new List<CyberneticsData>();
         }
 
+        foreach (CyberneticsData item in cyberneticsitems)
+        {
+            if (item == null)
+                continue;
+
+            heatingMax += item.heatingMax;
+            cooling += item.cooling;
+            electricity += item.electricity;
+        }
     }
 
-    // електромережа після вставки не має піти нижче 0
-    public bool CanInstallCyberneyic(CyberneticsData cybernatic)
+    // ==================================================
+    // INSTALLATION
+    // ==================================================
+
+    public bool CanInstallCyberneyic(
+        CyberneticsData item)
     {
-        return electricity + cybernatic.electricity >= 0;
+        if (item == null)
+            return false;
+
+        SystemCyberneyic();
+
+        return electricity + item.electricity >= 0;
     }
 
-    public void InstallCyberneyic(CyberneticsData cybernatic)
+    public void InstallCyberneyic(
+        CyberneticsData item)
     {
-        cyberneticsitems.Add(cybernatic);
-        heatingMax += cybernatic.heatingMax;
-        cooling += cybernatic.cooling;
-        electricity += cybernatic.electricity;
+        if (!CanInstallCyberneyic(item))
+            return;
+
+        cyberneticsitems.Add(item);
+
+        heatingMax += item.heatingMax;
+        cooling += item.cooling;
+        electricity += item.electricity;
     }
+
+    // ==================================================
+    // LEGACY COOLING API
+    // ==================================================
 
     public void CoolingSystemCyberneyic()
     {
-        heating -= cooling;
-        if (heating < 0) heating = 0;
+        heating = Mathf.Max(
+            0,
+            heating - Mathf.Max(0, cooling)
+        );
     }
 
-    // passive-кібернетика додається в stateBonus (викликається з ChapterScr.ApplyEffect)
+    // ==================================================
+    // PASSIVE BONUSES
+    // ==================================================
+
     public void PassiveSystemCyberneyic(State bonus)
     {
-        for (int i = 0; i < cyberneticsitems.Count; i++)
+        if (bonus == null ||
+            cyberneticsitems == null)
+            return;
+
+        foreach (CyberneticsData item in cyberneticsitems)
         {
-            if (cyberneticsitems[i] == null) continue;
-            if (cyberneticsitems[i].cyberneticsType != CyberneticsType.passive) continue;
-            bonus.speed += cyberneticsitems[i].cybernaticState.speed;
-            bonus.precision += cyberneticsitems[i].cybernaticState.precision;
-            bonus.health += cyberneticsitems[i].cybernaticState.health;
-            bonus.initiative += cyberneticsitems[i].cybernaticState.initiative;
+            if (item == null ||
+                item.cyberneticsType != CyberneticsType.passive ||
+                item.cybernaticState == null)
+                continue;
+
+            bonus.speed += item.cybernaticState.speed;
+
+            bonus.precision +=
+                item.cybernaticState.precision;
+
+            bonus.health += item.cybernaticState.health;
+
+            bonus.initiative +=
+                item.cybernaticState.initiative;
         }
     }
-
 }

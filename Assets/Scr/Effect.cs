@@ -1,44 +1,75 @@
+using System;
 using UnityEngine;
-
-#if UNITY_EDITOR
-using UnityEditor;
-#endif
-
 
 public enum EffectTime
 {
-    onTurn, onMove, onAttack, onDeath, onHit, onDamage, onHeal
+    onTurn,
+    onMove,
+    onAttack,
+    onDeath,
+    onHit,
+    onDamage,
+    onHeal,
+
+    instant,
+    permanent
 }
+
 public enum EffectType
 {
-    none, accuracy, speed, evasion, stun, stunImmunity, reaction, boost, overload, crit, heal, provoked
+    none,
+    accuracy,
+    speed,
+    evasion,
+    stun,
+    stunImmunity,
+    reaction,
+    boost,
+    overload,
+    crit,
+    heal,
+    provoked,
+
+    provocateur,
+    robot,
+    radioSuppression,
+    load,
+    adrenalin,
+    overloadPermission
 }
-[System.Serializable]
+
+[Serializable]
 public class Effect
 {
     public EffectTime effectTime;
     public EffectType effectType;
-    public int effectTimer;
+
+    public int effectTimer = 1;
     public float effectPower;
 
-    // копія ефекту, щоб таймер не змінював спільний ScriptableObject
+    // Runtime data.
+    [NonSerialized]
+    public ChapterScr source;
+
+    [NonSerialized]
+    public int sourceId;
+
+    public bool IsPermanent =>
+        effectTime == EffectTime.permanent;
+
+    public bool IsInstant =>
+        effectTime == EffectTime.instant;
+
     public Effect Clone()
     {
-        Effect copy = new Effect();
-        copy.effectTime = effectTime;
-        copy.effectType = effectType;
-        copy.effectTimer = effectTimer;
-        copy.effectPower = effectPower;
-        return copy;
+        return new Effect
+        {
+            effectTime = effectTime,
+            effectType = effectType,
+            effectTimer = effectTimer,
+            effectPower = effectPower,
+            source = source,
+            sourceId = sourceId
+        };
     }
 }
-
-#if UNITY_EDITOR
-
-[CustomEditor(typeof(Effect))]
-public class EffectEditor : Editor
-{
-
-}
-
-#endif

@@ -12,29 +12,6 @@ public class ChapterAttackScr : MonoBehaviour
     // SETTINGS
     // ==================================================
 
-    [Header("Tactical cover")]
-    public bool allowPeeking = true;
-
-    [Range(0f, 0.5f)]
-    public float peekOffset = 0.5f;
-
-    [Range(0f, 0.49f)]
-    public float targetExposureRadius = 0.45f;
-
-    [Range(0f, 2f)]
-    public float maxCoverPenalty = 1f;
-
-    [Header("Living cover")]
-    [Min(0f)]
-    public float chapterCoverPenalty = 0.5f;
-
-    [Min(0f)]
-    public float shoulderDistance = 1.5f;
-
-    [Header("Critical damage")]
-    [Min(1f)]
-    public float criticalMultiplier = 2f;
-
     [Header("Visualization")]
     [Min(1)]
     public int maxVisualRadius = 20;
@@ -60,14 +37,26 @@ public class ChapterAttackScr : MonoBehaviour
 
     private bool aimingAttack;
     private bool hasPreview;
+    private bool isFiring;
+
     private Vector3Int targetCell;
 
     public bool IsAiming => aimingAttack;
     public bool HasPreview => hasPreview;
+    public bool IsFiring => isFiring;
+
     public Vector3Int TargetCell => targetCell;
     public WeaponData ActiveWeapon => activeWeapon;
 
+    // ==================================================
+    // EVENTS
+    // ==================================================
+
     public event Action OnFired;
+
+    // ==================================================
+    // CACHE
+    // ==================================================
 
     private readonly HashSet<Vector3Int> drawnCells =
         new HashSet<Vector3Int>();
@@ -79,6 +68,9 @@ public class ChapterAttackScr : MonoBehaviour
     private readonly HashSet<ChapterMoveScr> allies =
         new HashSet<ChapterMoveScr>();
 
+    private readonly List<Vector3Int> availableProvocateurs =
+        new List<Vector3Int>();
+
     private static readonly Vector3Int[] CardinalDirections =
     {
         Vector3Int.right,
@@ -87,7 +79,6 @@ public class ChapterAttackScr : MonoBehaviour
         Vector3Int.down
     };
 
-    // Nine points inside the target cell.
     private static readonly Vector2[] ExposurePoints =
     {
         Vector2.zero,
@@ -114,7 +105,9 @@ public class ChapterAttackScr : MonoBehaviour
         public ChapterScr chapter;
         public float chance;
 
-        public ShotHit(ChapterScr chapter, float chance)
+        public ShotHit(
+            ChapterScr chapter,
+            float chance)
         {
             this.chapter = chapter;
             this.chance = chance;
@@ -143,6 +136,7 @@ public class ChapterAttackScr : MonoBehaviour
     {
         tilemap = tilemaps;
         battle = manager;
+
         solidmap = manager.solidmap;
 
         moveScr = GetComponent<ChapterMoveScr>();
@@ -158,38 +152,63 @@ public class ChapterAttackScr : MonoBehaviour
     }
 
     // ==================================================
-    // ATTACK CONTROL
+    // ATTACK VALIDATION
     // ==================================================
 
-    private bool CanAttack()
+    private bool IsInitialized()
     {
         return battle != null &&
                tilemap != null &&
                solidmap != null &&
                moveScr != null &&
-               chapterScr != null &&
-               battle.SelectedChapter == moveScr &&
-               battle.CanControlChapter(moveScr) &&
-               chapterScr.initiative > 0;
+               chapterScr != null;
     }
+
+    private bool CanAttack(WeaponData weapon)
+    {
+        if (!IsInitialized() ||
+            weapon == null ||
+            isFiring ||
+            battle.battleOver)
+            return false;
+
+        if (moveScr.IsMoving ||
+            !chapterScr.CanAct)
+            return false;
+
+        if (battle.SelectedChapter != moveScr ||
+            !battle.CanControlChapter(moveScr))
+            return false;
+
+        return chapterScr.initiative >=
+               Mathf.Max(1, weapon.actionCost);
+    }
+
+    // ==================================================
+    // ATTACK CONTROL
+    // ==================================================
 
     public void StartAttack(WeaponData weapon = null)
     {
-        if (!CanAttack()) return;
+        if (!IsInitialized() || isFiring)
+            return;
 
-        CancelAttack();
-
-        activeWeapon = weapon != null
+        WeaponData selectedWeapon = weapon != null
             ? weapon
             : chapterScr.weapon;
 
-        if (activeWeapon == null)
+        CancelAttack();
+
+        if (!CanAttack(selectedWeapon))
         {
             battle.CommandCancel();
             return;
         }
 
+        activeWeapon = selectedWeapon;
+
         aimingAttack = true;
+        hasPreview = false;
 
         Redraw();
     }
@@ -198,7 +217,10 @@ public class ChapterAttackScr : MonoBehaviour
     {
         aimingAttack = false;
         hasPreview = false;
+
         activeWeapon = null;
+
+        availableProvocateurs.Clear();
 
         ClearHighlights();
     }
@@ -206,29 +228,34 @@ public class ChapterAttackScr : MonoBehaviour
     public void HandleAttackFinished(Vector3Int target)
     {
         if (!aimingAttack ||
-            activeWeapon == null ||
-            !CanAttack())
+            !CanAttack(activeWeapon))
             return;
 
         target.z = 0;
 
         RefreshOccupiedCells();
 
+        RefreshProvocateurs(activeWeapon);
+
         ShotResult result = IsValidTarget(target)
-            ? TraceShot(target)
+            ? TraceShot(target, activeWeapon)
             : null;
 
         if (result == null ||
             result.targetChance <= 0f)
         {
             hasPreview = false;
+
             Redraw();
+
             return;
         }
 
+        // Second click confirms the attack.
         if (hasPreview && targetCell == target)
         {
-            Fire(result);
+            Fire(target, result);
+
             return;
         }
 
@@ -238,22 +265,8 @@ public class ChapterAttackScr : MonoBehaviour
         Redraw();
     }
 
-    private bool IsValidTarget(Vector3Int target)
-    {
-        if (!IsFloor(target))
-            return false;
-
-        if (!occupiedCells.TryGetValue(
-                target,
-                out ChapterMoveScr chapter))
-            return false;
-
-        return chapter != null &&
-               !IsShoulder(chapter);
-    }
-
     // ==================================================
-    // MAP AND CHAPTERS
+    // MAP
     // ==================================================
 
     private bool IsFloor(Vector3Int cell)
@@ -262,21 +275,44 @@ public class ChapterAttackScr : MonoBehaviour
                !solidmap.HasTile(cell);
     }
 
+    private bool IsRayBlocked(
+        Vector3Int cell,
+        bool penetrating)
+    {
+        if (solidmap.HasTile(cell))
+            return !penetrating;
+
+        return !tilemap.HasTile(cell);
+    }
+
+    // ==================================================
+    // CHAPTER CACHE
+    // ==================================================
+
     private void RefreshOccupiedCells()
     {
         occupiedCells.Clear();
         allies.Clear();
 
-        foreach (var team in battle.teams)
+        foreach (TeamScr team in battle.teams)
         {
+            if (team == null)
+                continue;
+
             bool alliedTeam =
                 team.chapter.Contains(moveScr);
 
-            foreach (var chapter in team.chapter)
+            foreach (ChapterMoveScr chapter in team.chapter)
             {
                 if (chapter == null ||
                     chapter == moveScr ||
                     !chapter.gameObject.activeInHierarchy)
+                    continue;
+
+                ChapterScr state =
+                    chapter.GetComponent<ChapterScr>();
+
+                if (state == null || state.IsDead)
                     continue;
 
                 Vector3Int cell = chapter.CurrentCell;
@@ -290,75 +326,201 @@ public class ChapterAttackScr : MonoBehaviour
         }
     }
 
-    private bool IsShoulder(ChapterMoveScr chapter)
+    private bool IsShoulder(
+        ChapterMoveScr chapter,
+        WeaponData weapon)
     {
-        return chapter != null &&
-               allies.Contains(chapter) &&
-               Vector3Int.Distance(
-                   moveScr.CurrentCell,
-                   chapter.CurrentCell
-               ) <= shoulderDistance;
+        if (chapter == null ||
+            weapon == null ||
+            !allies.Contains(chapter))
+            return false;
+
+        return Vector3Int.Distance(
+            moveScr.CurrentCell,
+            chapter.CurrentCell
+        ) <= weapon.cover.shoulderDistance;
+    }
+
+    private bool IsBasicTarget(
+        Vector3Int target,
+        WeaponData weapon)
+    {
+        if (!IsFloor(target) ||
+            target == moveScr.CurrentCell)
+            return false;
+
+        if (!occupiedCells.TryGetValue(
+                target,
+                out ChapterMoveScr chapter))
+            return false;
+
+        if (chapter == null ||
+            IsShoulder(chapter, weapon))
+            return false;
+
+        ChapterScr state =
+            chapter.GetComponent<ChapterScr>();
+
+        return state != null &&
+               !state.IsDead;
+    }
+
+    // ==================================================
+    // PROVOCATION
+    // ==================================================
+
+    private void RefreshProvocateurs(WeaponData weapon)
+    {
+        availableProvocateurs.Clear();
+
+        if (!chapterScr.IsProvoked ||
+            weapon == null)
+            return;
+
+        foreach (var pair in occupiedCells)
+        {
+            ChapterMoveScr chapter = pair.Value;
+
+            if (chapter == null ||
+                allies.Contains(chapter))
+                continue;
+
+            ChapterScr state =
+                chapter.GetComponent<ChapterScr>();
+
+            if (state == null ||
+                state.IsDead ||
+                state.IsCritical ||
+                !state.IsProvocateur)
+                continue;
+
+            ShotResult result =
+                TraceShot(pair.Key, weapon);
+
+            if (result == null ||
+                result.targetChance <= 0f)
+                continue;
+
+            availableProvocateurs.Add(pair.Key);
+        }
+    }
+
+    private bool IsValidTarget(Vector3Int target)
+    {
+        if (!IsBasicTarget(target, activeWeapon))
+            return false;
+
+        if (!chapterScr.IsProvoked ||
+            availableProvocateurs.Count == 0)
+            return true;
+
+        return availableProvocateurs.Contains(target);
     }
 
     // ==================================================
     // WEAPON ACCURACY
     // ==================================================
 
-    private bool IsPenetrating()
+    private bool IsPenetrating(WeaponData weapon)
     {
-        if (activeWeapon == null ||
-            activeWeapon.weaponPower == null)
-            return false;
-
-        foreach (WeaponPower power in activeWeapon.weaponPower)
-        {
-            if (power == WeaponPower.penetratingShot)
-                return true;
-        }
-
-        return false;
+        return weapon != null &&
+               weapon.HasPower(
+                   WeaponPower.penetratingShot
+               );
     }
 
-    private float CalculateInterference(float distance)
-    {
-        if (activeWeapon.range == null ||
-            activeWeapon.range.Length < 2)
-            return 0f;
-
-        float range = distance + 1f;
-
-        float interference = Mathf.Max(
-            0f,
-            activeWeapon.range[0] - range,
-            range - activeWeapon.range[1]
-        );
-
-        return interference *
-               Mathf.Max(0f, activeWeapon.debuf);
-    }
-
-    private float CalculateChance(
+    private bool IsWithinRange(
         Vector3Int target,
-        float livingCover,
-        float tacticalCover)
+        WeaponData weapon)
     {
+        if (weapon.maximumRange <= 0f)
+            return true;
+
         float distance = Vector3Int.Distance(
             moveScr.CurrentCell,
             target
         );
 
+        return distance <= weapon.maximumRange;
+    }
+
+    private bool CanCritical(WeaponData weapon)
+    {
+        if (!weapon.critical.enabled)
+            return false;
+
+        if (weapon.IsElectromagnetic)
+            return weapon.electromagnetic.allowCritical;
+
+        return true;
+    }
+
+    private float CalculateInterference(
+        float distance,
+        WeaponData weapon)
+    {
+        return Mathf.Max(
+            0f,
+            weapon.GetRangePenalty(distance + 1f)
+        );
+    }
+
+    private float CalculateChance(
+        Vector3Int target,
+        float livingCover,
+        float tacticalCover,
+        WeaponData weapon)
+    {
+        if (!IsWithinRange(target, weapon))
+            return 0f;
+
+        float distance = Vector3Int.Distance(
+            moveScr.CurrentCell,
+            target
+        );
+
+        float evasion = 0f;
+
+        if (!weapon.ignoreEvasion &&
+            occupiedCells.TryGetValue(
+                target,
+                out ChapterMoveScr targetChapter))
+        {
+            ChapterScr targetState =
+                targetChapter.GetComponent<ChapterScr>();
+
+            if (targetState != null)
+            {
+                evasion = Mathf.Max(
+                    0f,
+                    targetState.evasion
+                );
+            }
+        }
+
         float accuracy =
             (chapterScr.state.precision +
              chapterScr.stateBonus.precision +
-             activeWeapon.accuracy) / 2f;
+             weapon.accuracy) / 2f;
+
+        float chance =
+            accuracy -
+            CalculateInterference(distance, weapon) -
+            livingCover -
+            tacticalCover -
+            evasion;
+
+        // EMP ignores miss chance, but not solid walls.
+        if (weapon.IsElectromagnetic &&
+            weapon.electromagnetic.guaranteedHit)
+        {
+            chance = Mathf.Max(1f, chance);
+        }
 
         return Mathf.Clamp(
-            accuracy -
-            CalculateInterference(distance) -
-            livingCover -
-            tacticalCover,
+            chance,
             0f,
-            2f
+            CanCritical(weapon) ? 2f : 1f
         );
     }
 
@@ -385,29 +547,22 @@ public class ChapterAttackScr : MonoBehaviour
 
     private Vector3 GridToWorld(Vector2 point)
     {
-        return tilemap.CellToLocalInterpolated(
-            new Vector3(point.x, point.y, 0f)
-        ) is Vector3 local
-            ? tilemap.transform.TransformPoint(local)
-            : Vector3.zero;
-    }
+        Vector3 local =
+            tilemap.CellToLocalInterpolated(
+                new Vector3(
+                    point.x,
+                    point.y,
+                    0f
+                )
+            );
 
-    private bool IsRayBlocked(
-        Vector3Int cell,
-        bool penetrating)
-    {
-        if (solidmap.HasTile(cell))
-            return !penetrating;
-
-        return !tilemap.HasTile(cell);
+        return tilemap.transform.TransformPoint(local);
     }
 
     // ==================================================
     // DDA RAY TRAVERSAL
     // ==================================================
 
-    // Traverses exact grid intersections.
-    // No ray sampling and no Physics2D dependency.
     private bool TraceRay(
         Vector2 from,
         Vector2 to,
@@ -467,7 +622,8 @@ public class ChapterAttackScr : MonoBehaviour
             bool crossY = current.y != end.y;
 
             // Exact corner intersection.
-            if (crossX && crossY &&
+            if (crossX &&
+                crossY &&
                 Mathf.Abs(tMaxX - tMaxY) <= Epsilon)
             {
                 Vector3Int sideX = current +
@@ -476,7 +632,6 @@ public class ChapterAttackScr : MonoBehaviour
                 Vector3Int sideY = current +
                     new Vector3Int(0, stepY, 0);
 
-                // Do not shoot through closed corners.
                 if (IsRayBlocked(sideX, penetrating) ||
                     IsRayBlocked(sideY, penetrating))
                     return false;
@@ -491,11 +646,13 @@ public class ChapterAttackScr : MonoBehaviour
                      (!crossY || tMaxX < tMaxY))
             {
                 current.x += stepX;
+
                 tMaxX += tDeltaX;
             }
             else
             {
                 current.y += stepY;
+
                 tMaxY += tDeltaY;
             }
 
@@ -515,21 +672,22 @@ public class ChapterAttackScr : MonoBehaviour
     private List<Vector2> GetPeekPositions(
         Vector3Int origin,
         Vector3Int target,
-        bool penetrating)
+        WeaponData weapon)
     {
         Vector2 center = CellCenter(origin);
 
         List<Vector2> positions =
             new List<Vector2> { center };
 
-        if (!allowPeeking ||
-            penetrating ||
-            peekOffset <= 0f)
+        if (!weapon.cover.allowPeeking ||
+            IsPenetrating(weapon) ||
+            weapon.cover.peekOffset <= 0f)
             return positions;
 
-        // Keep the firing point inside its own cell.
-        float offset = Mathf.Min(
-            peekOffset,
+        // Never leave the original cell.
+        float offset = Mathf.Clamp(
+            weapon.cover.peekOffset,
+            0f,
             0.499f
         );
 
@@ -542,7 +700,7 @@ public class ChapterAttackScr : MonoBehaviour
             if (!solidmap.HasTile(wall))
                 continue;
 
-            // Wall must face the target.
+            // The wall must face the target.
             if (Vector3.Dot(
                     (Vector3)direction,
                     (Vector3)toTarget) <= 0f)
@@ -556,7 +714,8 @@ public class ChapterAttackScr : MonoBehaviour
 
             for (int sign = -1; sign <= 1; sign += 2)
             {
-                Vector3Int peekDirection = side * sign;
+                Vector3Int peekDirection =
+                    side * sign;
 
                 Vector3Int adjacent =
                     origin + peekDirection;
@@ -564,7 +723,7 @@ public class ChapterAttackScr : MonoBehaviour
                 Vector3Int wallEdge =
                     wall + peekDirection;
 
-                // Only actual wall edges are valid.
+                // Only real wall edges allow peeking.
                 if (!IsFloor(adjacent) ||
                     !IsFloor(wallEdge))
                     continue;
@@ -590,13 +749,23 @@ public class ChapterAttackScr : MonoBehaviour
     private float CollectLivingCover(
         List<Vector3Int> cells,
         Vector3Int target,
+        WeaponData weapon,
         List<ShotHit> hits)
     {
         float cover = 0f;
 
+        float penalty =
+            weapon.cover.ignoreLivingCover
+                ? 0f
+                : Mathf.Max(
+                    0f,
+                    weapon.cover.livingCoverPenalty
+                );
+
         foreach (Vector3Int cell in cells)
         {
-            if (cell == target)
+            if (cell == target ||
+                cell == moveScr.CurrentCell)
                 continue;
 
             if (!occupiedCells.TryGetValue(
@@ -605,44 +774,52 @@ public class ChapterAttackScr : MonoBehaviour
                 continue;
 
             if (chapter == null ||
-                IsShoulder(chapter))
+                IsShoulder(chapter, weapon))
                 continue;
 
             ChapterScr state =
                 chapter.GetComponent<ChapterScr>();
 
-            if (state == null)
+            if (state == null || state.IsDead)
                 continue;
 
-            if (hits != null)
+            if (hits != null &&
+                weapon.cover.canHitIntermediateTargets)
             {
+                float chance = CalculateChance(
+                    cell,
+                    cover,
+                    0f,
+                    weapon
+                );
+
                 hits.Add(
-                    new ShotHit(
-                        state,
-                        CalculateChance(cell, cover, 0f)
-                    )
+                    new ShotHit(state, chance)
                 );
             }
 
-            cover += chapterCoverPenalty;
+            cover += penalty;
         }
 
         return cover;
     }
 
     // ==================================================
-    // VISIBILITY AND SHOT SIMULATION
+    // SHOT SIMULATION
     // ==================================================
 
-    private ShotResult TraceShot(Vector3Int target)
+    private ShotResult TraceShot(
+        Vector3Int target,
+        WeaponData weapon)
     {
         target.z = 0;
 
         Vector3Int origin = moveScr.CurrentCell;
 
-        if (activeWeapon == null ||
+        if (weapon == null ||
             target == origin ||
-            !IsFloor(target))
+            !IsFloor(target) ||
+            !IsWithinRange(target, weapon))
             return null;
 
         occupiedCells.TryGetValue(
@@ -650,16 +827,17 @@ public class ChapterAttackScr : MonoBehaviour
             out ChapterMoveScr targetChapter
         );
 
-        if (IsShoulder(targetChapter))
+        if (IsShoulder(targetChapter, weapon))
             return null;
 
-        bool penetrating = IsPenetrating();
+        bool penetrating = IsPenetrating(weapon);
 
-        List<Vector2> origins = GetPeekPositions(
-            origin,
-            target,
-            penetrating
-        );
+        List<Vector2> origins =
+            GetPeekPositions(
+                origin,
+                target,
+                weapon
+            );
 
         Vector2 targetCenter = CellCenter(target);
 
@@ -672,7 +850,7 @@ public class ChapterAttackScr : MonoBehaviour
             new List<Vector3Int>();
 
         float radius = Mathf.Clamp(
-            targetExposureRadius,
+            weapon.cover.targetExposureRadius,
             0f,
             0.49f
         );
@@ -691,7 +869,7 @@ public class ChapterAttackScr : MonoBehaviour
 
             bestRayCells.Clear();
 
-            // Calculate the visible part of the target.
+            // Calculate target exposure.
             foreach (Vector2 offset in ExposurePoints)
             {
                 Vector2 to =
@@ -710,14 +888,13 @@ public class ChapterAttackScr : MonoBehaviour
                     CollectLivingCover(
                         rayCells,
                         target,
+                        weapon,
                         null
                     );
 
                 float pointDistance =
                     (to - targetCenter).sqrMagnitude;
 
-                // Prefer less living cover.
-                // With equal cover prefer target center.
                 bool betterRay =
                     livingCover < bestLivingCover ||
                     (Mathf.Approximately(
@@ -730,14 +907,16 @@ public class ChapterAttackScr : MonoBehaviour
                     continue;
 
                 bestLivingCover = livingCover;
+
                 bestPointDistance = pointDistance;
+
                 bestPoint = to;
 
                 bestRayCells.Clear();
                 bestRayCells.AddRange(rayCells);
             }
 
-            // Completely hidden target.
+            // Fully hidden target.
             if (visiblePoints == 0)
                 continue;
 
@@ -747,24 +926,43 @@ public class ChapterAttackScr : MonoBehaviour
 
             float tacticalCover =
                 (1f - visibility) *
-                maxCoverPenalty;
+                Mathf.Max(
+                    0f,
+                    weapon.cover.tacticalCoverPenalty
+                );
 
             float chance = CalculateChance(
                 target,
                 bestLivingCover,
-                tacticalCover
+                tacticalCover,
+                weapon
             );
 
-            // Keep the most effective firing position.
-            if (bestResult != null &&
-                chance <= bestResult.targetChance)
-                continue;
+            // Prefer the most effective firing position.
+            if (bestResult != null)
+            {
+                bool worseChance =
+                    chance < bestResult.targetChance;
+
+                bool sameChance =
+                    Mathf.Approximately(
+                        chance,
+                        bestResult.targetChance
+                    );
+
+                if (worseChance ||
+                    (sameChance &&
+                     visibility <= bestResult.visibility))
+                    continue;
+            }
 
             ShotResult result = new ShotResult
             {
                 from = from,
                 to = bestPoint,
+
                 visibility = visibility,
+
                 targetChance = chance
             };
 
@@ -772,6 +970,7 @@ public class ChapterAttackScr : MonoBehaviour
             CollectLivingCover(
                 bestRayCells,
                 target,
+                weapon,
                 result.hits
             );
 
@@ -780,7 +979,7 @@ public class ChapterAttackScr : MonoBehaviour
                 ChapterScr state =
                     targetChapter.GetComponent<ChapterScr>();
 
-                if (state != null)
+                if (state != null && !state.IsDead)
                 {
                     result.hits.Add(
                         new ShotHit(state, chance)
@@ -800,13 +999,55 @@ public class ChapterAttackScr : MonoBehaviour
 
     public float GetHitChance(Vector3Int target)
     {
-        if (activeWeapon == null ||
-            battle == null)
+        if (!IsInitialized() ||
+            activeWeapon == null)
             return 0f;
+
+        target.z = 0;
 
         RefreshOccupiedCells();
 
-        ShotResult result = TraceShot(target);
+        RefreshProvocateurs(activeWeapon);
+
+        if (occupiedCells.ContainsKey(target) &&
+            !IsValidTarget(target))
+            return 0f;
+
+        ShotResult result =
+            TraceShot(target, activeWeapon);
+
+        return result != null
+            ? result.targetChance
+            : 0f;
+    }
+
+    // Allows AI and other systems to evaluate a weapon
+    // without entering aiming mode.
+    public float GetHitChance(
+        Vector3Int target,
+        WeaponData weapon)
+    {
+        if (!IsInitialized() || weapon == null)
+            return 0f;
+
+        target.z = 0;
+
+        RefreshOccupiedCells();
+
+        RefreshProvocateurs(weapon);
+
+        if (occupiedCells.ContainsKey(target))
+        {
+            if (!IsBasicTarget(target, weapon))
+                return 0f;
+
+            if (availableProvocateurs.Count > 0 &&
+                !availableProvocateurs.Contains(target))
+                return 0f;
+        }
+
+        ShotResult result =
+            TraceShot(target, weapon);
 
         return result != null
             ? result.targetChance
@@ -815,33 +1056,45 @@ public class ChapterAttackScr : MonoBehaviour
 
     public bool IsTargetAvailable(Vector3Int target)
     {
-        if (activeWeapon == null ||
-            battle == null)
+        if (!IsInitialized() ||
+            activeWeapon == null)
             return false;
 
         target.z = 0;
 
         RefreshOccupiedCells();
 
+        RefreshProvocateurs(activeWeapon);
+
         if (!IsValidTarget(target))
             return false;
 
-        ShotResult result = TraceShot(target);
+        ShotResult result =
+            TraceShot(target, activeWeapon);
 
         return result != null &&
                result.targetChance > 0f;
     }
 
-    // Useful for future UI and AI.
     public float GetVisibility(Vector3Int target)
     {
-        if (activeWeapon == null ||
-            battle == null)
+        return GetVisibility(target, activeWeapon);
+    }
+
+    public float GetVisibility(
+        Vector3Int target,
+        WeaponData weapon)
+    {
+        if (!IsInitialized() ||
+            weapon == null)
             return 0f;
+
+        target.z = 0;
 
         RefreshOccupiedCells();
 
-        ShotResult result = TraceShot(target);
+        ShotResult result =
+            TraceShot(target, weapon);
 
         return result != null
             ? result.visibility
@@ -849,18 +1102,93 @@ public class ChapterAttackScr : MonoBehaviour
     }
 
     // ==================================================
-    // FIRE AND DAMAGE
+    // FIRE
     // ==================================================
 
-    private void Fire(ShotResult result)
+    private void Fire(
+        Vector3Int target,
+        ShotResult result)
     {
-        if (!CanAttack() ||
-            activeWeapon == null ||
+        if (!CanAttack(activeWeapon) ||
             result == null ||
             result.targetChance <= 0f)
             return;
 
-        int baseDamage = activeWeapon.damage;
+        WeaponData firedWeapon = activeWeapon;
+
+        int baseDamage =
+            chapterScr.GetWeaponDamage(firedWeapon);
+
+        int actionCost =
+            Mathf.Max(1, firedWeapon.actionCost);
+
+        isFiring = true;
+
+        try
+        {
+            if (!chapterScr.SpendInitiative(actionCost))
+                return;
+
+            // One event per attack, not per projectile.
+            OnFired?.Invoke();
+
+            int attacks = Mathf.Max(
+                1,
+                firedWeapon.numberOfAttacks
+            );
+
+            for (int i = 0; i < attacks; i++)
+            {
+                if (chapterScr.IsDead ||
+                    chapterScr.IsCritical ||
+                    chapterScr.isStan ||
+                    battle.battleOver)
+                    break;
+
+                // Recalculate the trajectory after each shot.
+                if (i > 0)
+                {
+                    RefreshOccupiedCells();
+
+                    if (!IsBasicTarget(
+                            target,
+                            firedWeapon))
+                        break;
+
+                    result = TraceShot(
+                        target,
+                        firedWeapon
+                    );
+
+                    if (result == null ||
+                        result.targetChance <= 0f)
+                        break;
+                }
+
+                ExecuteShot(
+                    result,
+                    firedWeapon,
+                    baseDamage
+                );
+            }
+
+            chapterScr.ConsumeBoost(firedWeapon);
+
+            FinishAttack();
+        }
+        finally
+        {
+            isFiring = false;
+        }
+    }
+
+    private void ExecuteShot(
+        ShotResult result,
+        WeaponData weapon,
+        int baseDamage)
+    {
+        if (result == null)
+            return;
 
         if (debugAttack)
         {
@@ -877,29 +1205,35 @@ public class ChapterAttackScr : MonoBehaviour
             );
         }
 
-        OnFired?.Invoke();
-
         foreach (ShotHit hit in result.hits)
         {
-            ResolveHit(hit, baseDamage);
-        }
+            bool successful = ResolveHit(
+                hit,
+                baseDamage,
+                weapon
+            );
 
-        FinishAttack();
+            if (successful &&
+                weapon.cover.stopOnFirstHit)
+                break;
+        }
     }
 
-    private void ResolveHit(
+    // ==================================================
+    // HIT RESOLUTION
+    // ==================================================
+
+    private bool ResolveHit(
         ShotHit hit,
-        int baseDamage)
+        int baseDamage,
+        WeaponData weapon)
     {
         if (hit.chapter == null ||
+            hit.chapter.IsDead ||
             hit.chance <= 0f)
-            return;
+            return false;
 
         float roll = Random.value;
-
-        bool critical =
-            hit.chance >= 2f ||
-            roll < hit.chance - 1f;
 
         bool successful =
             hit.chance >= 1f ||
@@ -908,18 +1242,84 @@ public class ChapterAttackScr : MonoBehaviour
         if (!successful)
         {
             if (debugAttack)
-                Debug.Log($"MISS: {hit.chapter.name}");
+            {
+                Debug.Log(
+                    $"MISS: {hit.chapter.name}"
+                );
+            }
 
-            return;
+            return false;
         }
+
+        bool critical =
+            CanCritical(weapon) &&
+            (hit.chance >= 2f ||
+             roll < hit.chance - 1f);
+
+        // ==============================================
+        // DAMAGE
+        // ==============================================
 
         int damage = critical
             ? Mathf.RoundToInt(
-                baseDamage * criticalMultiplier
+                baseDamage *
+                weapon.critical.damageMultiplier
             )
             : baseDamage;
 
-        hit.chapter.TakeDamage(damage);
+        damage = Mathf.Max(0, damage);
+
+        if (weapon.IsElectromagnetic &&
+            !weapon.electromagnetic.dealDirectDamage)
+        {
+            damage = 0;
+        }
+
+        if (damage > 0)
+        {
+            hit.chapter.TakeDamage(damage);
+        }
+
+        // ==============================================
+        // ELECTROMAGNETIC HEATING
+        // ==============================================
+
+        if (weapon.IsElectromagnetic &&
+            !hit.chapter.IsDead)
+        {
+            ApplyElectromagneticHit(
+                hit.chapter,
+                weapon,
+                critical
+            );
+        }
+
+        // ==============================================
+        // WEAPON EFFECTS
+        // ==============================================
+
+        if (!hit.chapter.IsDead)
+        {
+            ApplyWeaponEffects(
+                hit.chapter,
+                weapon.onHitEffects
+            );
+
+            if (critical)
+            {
+                ApplyWeaponEffects(
+                    hit.chapter,
+                    weapon.onCriticalEffects
+                );
+            }
+        }
+
+        if (!chapterScr.IsDead)
+        {
+            chapterScr.TickEffects(
+                EffectTime.onHit
+            );
+        }
 
         if (debugAttack)
         {
@@ -932,21 +1332,97 @@ public class ChapterAttackScr : MonoBehaviour
                 $"Damage: {damage}"
             );
         }
+
+        return true;
     }
+
+    // ==================================================
+    // ELECTROMAGNETIC
+    // ==================================================
+
+    private void ApplyElectromagneticHit(
+        ChapterScr target,
+        WeaponData weapon,
+        bool critical)
+    {
+        float heating =
+            weapon.electromagnetic.targetHeating;
+
+        if (critical)
+        {
+            heating *= weapon
+                .electromagnetic
+                .criticalHeatingMultiplier;
+        }
+
+        int amount = Mathf.Max(
+            0,
+            Mathf.RoundToInt(heating)
+        );
+
+        if (amount <= 0)
+            return;
+
+        // Forced heating ignores the target's heat limit.
+        target.AddHeating(amount, true);
+
+        if (debugAttack)
+        {
+            Debug.Log(
+                $"EMP: {target.name} | " +
+                $"Heating: +{amount}"
+            );
+        }
+    }
+
+    // ==================================================
+    // WEAPON EFFECTS
+    // ==================================================
+
+    private void ApplyWeaponEffects(
+        ChapterScr target,
+        List<Effect> effects)
+    {
+        if (target == null ||
+            target.IsDead ||
+            effects == null)
+            return;
+
+        foreach (Effect template in effects)
+        {
+            if (template == null ||
+                target.IsDead)
+                continue;
+
+            Effect effect = template.Clone();
+
+            effect.source = chapterScr;
+
+            target.AddEffect(effect);
+        }
+    }
+
+    // ==================================================
+    // FINISH ATTACK
+    // ==================================================
 
     private void FinishAttack()
     {
-        chapterScr.initiative = Mathf.Max(
-            0,
-            chapterScr.initiative - 1
-        );
+        if (!chapterScr.IsDead)
+        {
+            chapterScr.TickEffects(
+                EffectTime.onAttack
+            );
 
-        chapterScr.TickEffects(EffectTime.onAttack);
-        chapterScr.ApplyEffect();
+            chapterScr.ApplyEffect();
+        }
 
         CancelAttack();
 
-        battle.FinishAction();
+        if (!battle.battleOver)
+        {
+            battle.FinishAction();
+        }
     }
 
     // ==================================================
@@ -967,17 +1443,24 @@ public class ChapterAttackScr : MonoBehaviour
         Tile tile,
         Color color)
     {
-        if (tile == null)
+        if (tile == null ||
+            battle.highlightmap == null)
             return;
 
-        battle.highlightmap.SetTile(cell, tile);
+        battle.highlightmap.SetTile(
+            cell,
+            tile
+        );
 
         battle.highlightmap.SetTileFlags(
             cell,
             TileFlags.None
         );
 
-        battle.highlightmap.SetColor(cell, color);
+        battle.highlightmap.SetColor(
+            cell,
+            color
+        );
 
         drawnCells.Add(cell);
     }
@@ -999,7 +1482,10 @@ public class ChapterAttackScr : MonoBehaviour
                     Color.white
                 );
 
-                battle.highlightmap.SetTile(cell, null);
+                battle.highlightmap.SetTile(
+                    cell,
+                    null
+                );
             }
         }
 
@@ -1012,19 +1498,25 @@ public class ChapterAttackScr : MonoBehaviour
             cell == moveScr.CurrentCell)
             return;
 
-        ShotResult result = TraceShot(cell);
+        bool occupied =
+            occupiedCells.ContainsKey(cell);
+
+        if (occupied && !IsValidTarget(cell))
+            return;
+
+        ShotResult result =
+            TraceShot(cell, activeWeapon);
 
         if (result == null ||
             result.targetChance <= 0f)
             return;
 
-        int tileIndex = 4;
-
-        if (occupiedCells.ContainsKey(cell))
-            tileIndex = 3;
+        int tileIndex = occupied ? 3 : 4;
 
         if (hasPreview && targetCell == cell)
+        {
             tileIndex = 0;
+        }
 
         SetHighlight(
             cell,
@@ -1037,7 +1529,8 @@ public class ChapterAttackScr : MonoBehaviour
     {
         ClearHighlights();
 
-        if (!aimingAttack ||
+        if (!IsInitialized() ||
+            !aimingAttack ||
             activeWeapon == null ||
             battle.highlightmap == null ||
             battle.tiles == null ||
@@ -1046,29 +1539,47 @@ public class ChapterAttackScr : MonoBehaviour
 
         RefreshOccupiedCells();
 
+        // Calculate provocation once per redraw,
+        // not once for every highlighted cell.
+        RefreshProvocateurs(activeWeapon);
+
         Vector3Int origin = moveScr.CurrentCell;
 
-        for (int x = -maxVisualRadius;
-             x <= maxVisualRadius;
-             x++)
+        int radius = Mathf.Max(
+            1,
+            maxVisualRadius
+        );
+
+        if (activeWeapon.maximumRange > 0f)
         {
-            for (int y = -maxVisualRadius;
-                 y <= maxVisualRadius;
-                 y++)
+            radius = Mathf.Min(
+                radius,
+                Mathf.CeilToInt(
+                    activeWeapon.maximumRange
+                )
+            );
+        }
+
+        for (int x = -radius; x <= radius; x++)
+        {
+            for (int y = -radius; y <= radius; y++)
             {
-                DrawAttackCell(
-                    origin + new Vector3Int(x, y, 0)
-                );
+                Vector3Int cell =
+                    origin +
+                    new Vector3Int(x, y, 0);
+
+                DrawAttackCell(cell);
             }
         }
 
-        // Preserve highlighting of distant units.
+        // Highlight distant units outside visual radius.
         foreach (var pair in occupiedCells)
         {
-            Vector3Int offset = pair.Key - origin;
+            Vector3Int offset =
+                pair.Key - origin;
 
-            if (Mathf.Abs(offset.x) <= maxVisualRadius &&
-                Mathf.Abs(offset.y) <= maxVisualRadius)
+            if (Mathf.Abs(offset.x) <= radius &&
+                Mathf.Abs(offset.y) <= radius)
                 continue;
 
             DrawAttackCell(pair.Key);

@@ -546,7 +546,6 @@ MonoBehaviour:
     initiative: 0
     level: 0
   weapon: {fileID: 11400000, guid: e3c520c7489598143a926f14fc1cac43, type: 2}
-  effects: []
   cybernetics:
     heating: 0
     heatingMax: 0
@@ -557,6 +556,12 @@ MonoBehaviour:
   initiative: 0
   isStan: 0
   evasion: 0
+  effects: []
+  stunImmunityTurns: 2
+  canEnterCritical: 0
+  criticalTurns: 3
+  overloadDamage: 1
+  robotOverloadMultiplier: 10
 --- !u!114 &256955911
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -603,13 +608,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 227b7437a1a10874fb3060d813097e8d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChapterAttackScr
-  allowPeeking: 1
-  peekOffset: 0.5
-  targetExposureRadius: 0.45
-  maxCoverPenalty: 1
-  chapterCoverPenalty: 0.5
-  shoulderDistance: 1.5
-  criticalMultiplier: 2
   maxVisualRadius: 20
   debugAttack: 0
 --- !u!1 &277425933
@@ -10999,9 +10997,8 @@ MonoBehaviour:
     initiative: 0
     level: 0
   weapon: {fileID: 11400000, guid: 1ad47f3a36af50d43b30f138e8024d47, type: 2}
-  effects: []
   cybernetics:
-    heating: 0
+    heating: 20
     heatingMax: 3
     cooling: 1
     electricity: 5
@@ -11012,6 +11009,12 @@ MonoBehaviour:
   initiative: 0
   isStan: 0
   evasion: 0
+  effects: []
+  stunImmunityTurns: 2
+  canEnterCritical: 0
+  criticalTurns: 3
+  overloadDamage: 1
+  robotOverloadMultiplier: 10
 --- !u!114 &1789579376
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11024,13 +11027,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 227b7437a1a10874fb3060d813097e8d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChapterAttackScr
-  allowPeeking: 1
-  peekOffset: 0.45
-  targetExposureRadius: 0.45
-  maxCoverPenalty: 1
-  chapterCoverPenalty: 0.5
-  shoulderDistance: 1.5
-  criticalMultiplier: 2
   maxVisualRadius: 20
   debugAttack: 0
 --- !u!114 &1789579377
