@@ -1198,6 +1198,44 @@ public class ChapterAttackScr : MonoBehaviour
             isFiring = false;
         }
     }
+
+    public float GetReactionHitChance(
+    Vector3Int target,
+    WeaponData weapon)
+    {
+        if (!IsInitialized() ||
+            weapon == null ||
+            weapon.reaction == null ||
+            !weapon.reaction.enabled ||
+            chapterScr.IsDead ||
+            chapterScr.IsCritical ||
+            chapterScr.isStan ||
+            battle.battleOver)
+            return 0f;
+
+        target.z = 0;
+
+        RefreshOccupiedCells();
+        RefreshProvocateurs(weapon);
+
+        if (availableProvocateurs.Count > 0 &&
+            !availableProvocateurs.Contains(target))
+            return 0f;
+
+        ShotResult result = TraceShot(
+            target,
+            weapon
+        );
+
+        if (result == null)
+            return 0f;
+
+        return ModifyReactionChance(
+            result.targetChance,
+            weapon
+        );
+    }
+
     private float ModifyReactionChance(
     float chance,
     WeaponData weapon)

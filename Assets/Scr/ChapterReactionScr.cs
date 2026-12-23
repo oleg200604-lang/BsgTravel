@@ -11,7 +11,8 @@ public class ChapterReactionScr : MonoBehaviour
     // ==================================================
     // VISUAL SETTINGS
     // ==================================================
-
+    private static int nextReactionSourceId = 0;
+    private int reactionSourceId;
     [Header("Visualization")]
 
     public Color directionColor =
@@ -141,7 +142,10 @@ public class ChapterReactionScr : MonoBehaviour
         Tile zone)
     {
         Unsubscribe();
-
+        if (reactionSourceId == 0)
+        {
+            reactionSourceId = ++nextReactionSourceId;
+        }
         battle = manager;
 
         reactionMap = visualizationMap;
@@ -327,7 +331,7 @@ public class ChapterReactionScr : MonoBehaviour
             effectPower = weapon.reaction.shots,
 
             source = chapter,
-            sourceId = GetInstanceID()
+            sourceId = reactionSourceId
         };
 
         if (!chapter.TryAddEffect(effect))
@@ -338,9 +342,7 @@ public class ChapterReactionScr : MonoBehaviour
 
         foreach (Effect item in chapter.effects)
         {
-            if (item != null &&
-                item.effectType == EffectType.reaction &&
-                item.sourceId == GetInstanceID())
+            if (item != null && item.effectType == EffectType.reaction && item.sourceId == reactionSourceId) 
             {
                 reactionEffect = item;
                 break;

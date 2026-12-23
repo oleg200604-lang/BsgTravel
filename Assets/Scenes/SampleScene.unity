@@ -256,6 +256,164 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 77020732}
   m_CullTransparentMesh: 1
+--- !u!1 &199721904
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 199721907}
+  - component: {fileID: 199721905}
+  - component: {fileID: 199721906}
+  m_Layer: 0
+  m_Name: Tilemap (3)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!1839735485 &199721905
+Tilemap:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 199721904}
+  m_Enabled: 1
+  m_Tiles: {}
+  m_AnimatedTiles: {}
+  m_TileAssetArray:
+  - serializedVersion: 2
+    m_RefCount: 0
+    m_Data: {fileID: 0}
+  m_TileSpriteArray:
+  - serializedVersion: 2
+    m_RefCount: 0
+    m_Data: {fileID: 7482667652216324306, guid: bf22b2072158e674c8fdedc9e07bea71, type: 3}
+  - serializedVersion: 2
+    m_RefCount: 0
+    m_Data: {fileID: 9182157284707403512, guid: 2476936dbb9593046affaa633da6fa1c, type: 3}
+  m_TileMatrixArray:
+  - serializedVersion: 2
+    m_RefCount: 0
+    m_Data:
+      e00: 1
+      e01: 0
+      e02: 0
+      e03: 0
+      e10: 0
+      e11: 1
+      e12: 0
+      e13: 0
+      e20: 0
+      e21: 0
+      e22: 1
+      e23: 0
+      e30: 0
+      e31: 0
+      e32: 0
+      e33: 1
+  m_TileColorArray:
+  - serializedVersion: 2
+    m_RefCount: 0
+    m_Data: {r: 1, g: 1, b: 1, a: 1}
+  m_TileObjectToInstantiateArray: []
+  m_AnimationFrameRate: 1
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Origin: {x: -9, y: -5, z: 0}
+  m_Size: {x: 18, y: 10, z: 1}
+  m_TileAnchor: {x: 0.5, y: 0.5, z: 0}
+  m_TileOrientation: 0
+  m_TileOrientationMatrix:
+    e00: 1
+    e01: 0
+    e02: 0
+    e03: 0
+    e10: 0
+    e11: 1
+    e12: 0
+    e13: 0
+    e20: 0
+    e21: 0
+    e22: 1
+    e23: 0
+    e30: 0
+    e31: 0
+    e32: 0
+    e33: 1
+--- !u!483693784 &199721906
+TilemapRenderer:
+  serializedVersion: 2
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 199721904}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 0
+  m_ReflectionProbeUsage: 0
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 0
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 1
+  m_MaskInteraction: 0
+  m_ChunkSize: {x: 32, y: 32, z: 32}
+  m_ChunkCullingBounds: {x: 0, y: 0, z: 0}
+  m_MaxChunkCount: 16
+  m_MaxFrameAge: 16
+  m_SortOrder: 0
+  m_Mode: 0
+  m_DetectChunkCullingBounds: 0
+--- !u!4 &199721907
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 199721904}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: -0.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1969911266}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &204942851
 GameObject:
   m_ObjectHideFlags: 0
@@ -4701,12 +4859,17 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 8fae63b1b70cd544182d9e57c0fec3ea, type: 2}
   - {fileID: 11400000, guid: 5e152baa0626e0c46b0c8cade8a85c90, type: 2}
   - {fileID: 11400000, guid: 5b56384c7b7dfb44aabecd9f8741f1be, type: 2}
+  reactionmap: {fileID: 199721905}
+  reactionDirectionTile: {fileID: 11400000, guid: 8fae63b1b70cd544182d9e57c0fec3ea, type: 2}
+  reactionZoneTile: {fileID: 11400000, guid: 5b56384c7b7dfb44aabecd9f8741f1be, type: 2}
   teams:
   - {fileID: 1126353056}
   - {fileID: 2114104613}
   progressManager: {fileID: 1424634431}
   playerTeam: 0
   battleOver: 0
+  targetEnemyTeam: 1
+  defeatWhenAllCritical: 0
   currentCommand: 0
   selectedCyberneticIndex: 0
 --- !u!114 &1424634431
@@ -4760,6 +4923,11 @@ MonoBehaviour:
   actionUsed: {r: 0.050980393, g: 0, b: 0.20392157, a: 1}
   cyberneticButtonTemplate: {fileID: 1834451741}
   buttonWidth: 200
+  reactionName: Reaction
+  cancelReactionName: Cancel Reaction
+  showActionCost: 0
+  closeAfterActionSelection: 1
+  showUnavailableActions: 1
 --- !u!1 &1451851974
 GameObject:
   m_ObjectHideFlags: 0
@@ -10868,6 +11036,7 @@ GameObject:
   - component: {fileID: 1789579376}
   - component: {fileID: 1789579374}
   - component: {fileID: 1789579373}
+  - component: {fileID: 1789579378}
   m_Layer: 0
   m_Name: Soldiers
   m_TagString: Chapter
@@ -11041,6 +11210,30 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5ede98e6fce9c9249b9a8171cd094d8e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChapterCyberneticScr
+--- !u!114 &1789579378
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1789579368}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53def4d291abd0d439b1c1d990e0a8f5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ChapterReactionScr
+  directionColor: {r: 0.2, g: 0.6, b: 1, a: 0.8}
+  selectedDirectionColor: {r: 1, g: 0.8, b: 0.1, a: 1}
+  previewColor: {r: 1, g: 0.75, b: 0.1, a: 0.65}
+  activeColor: {r: 1, g: 0.45, b: 0.1, a: 0.45}
+  blindColor: {r: 0.4, g: 0.4, b: 0.4, a: 0.2}
+  showBlindCells: 0
+  colorByAccuracy: 1
+  showActiveZone: 1
+  showEnemyZones: 0
+  cancelOnOwnerMove: 1
+  cancelOnOwnerAttack: 1
+  debugReaction: 0
 --- !u!1 &1793953611
 GameObject:
   m_ObjectHideFlags: 0
@@ -11433,6 +11626,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 584691998}
+  - {fileID: 199721907}
   - {fileID: 1300301379}
   - {fileID: 1687177482}
   m_Father: {fileID: 0}
