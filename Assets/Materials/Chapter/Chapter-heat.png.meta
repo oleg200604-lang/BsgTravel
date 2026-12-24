@@ -1,0 +1,810 @@
+fileFormatVersion: 2
+guid: 6b6b038812cdffc498a7f6f05fa88494
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -8285496352625886477
+    second: Chapter-heat_0
+  - first:
+      213: 2141520079255638632
+    second: Chapter-heat_1
+  - first:
+      213: 5163310130647408840
+    second: Chapter-heat_2
+  - first:
+      213: 6756592074248881478
+    second: Chapter-heat_3
+  - first:
+      213: -985314492623821653
+    second: Chapter-heat_4
+  - first:
+      213: -2611677568494599746
+    second: Chapter-heat_5
+  - first:
+      213: -1212211342105457963
+    second: Chapter-heat_6
+  - first:
+      213: -3737921100044083328
+    second: Chapter-heat_7
+  - first:
+      213: 9026006833219249073
+    second: Chapter-heat_8
+  - first:
+      213: 2813638483508822072
+    second: Chapter-heat_9
+  - first:
+      213: -8505648687328202662
+    second: Chapter-heat_10
+  - first:
+      213: 3938378225822143755
+    second: Chapter-heat_11
+  - first:
+      213: -2625282581524547823
+    second: Chapter-heat_12
+  - first:
+      213: -5235268853250783478
+    second: Chapter-heat_13
+  - first:
+      213: -5207035457515359232
+    second: Chapter-heat_14
+  - first:
+      213: 5731876810422473075
+    second: Chapter-heat_15
+  - first:
+      213: -497276564854790402
+    second: Chapter-heat_16
+  - first:
+      213: -4813707765180887221
+    second: Chapter-heat_17
+  - first:
+      213: -1304839542398933391
+    second: Chapter-heat_18
+  - first:
+      213: -2678467149274534575
+    second: Chapter-heat_19
+  - first:
+      213: -811272068146058288
+    second: Chapter-heat_20
+  - first:
+      213: -8316752826834032882
+    second: Chapter-heat_21
+  - first:
+      213: 638954218581764507
+    second: Chapter-heat_22
+  - first:
+      213: 2071405174500694448
+    second: Chapter-heat_23
+  - first:
+      213: 4565893744778787629
+    second: Chapter-heat_24
+  - first:
+      213: -1204329413675533990
+    second: Chapter-heat_25
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 400
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WindowsStoreApps
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Chapter-heat_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1391
+        width: 348
+        height: 386
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3fa70f937f0040d80800000000000000
+      internalID: -8285496352625886477
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_1
+      rect:
+        serializedVersion: 2
+        x: 716
+        y: 1674
+        width: 386
+        height: 152
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 86216637a2538bd10800000000000000
+      internalID: 2141520079255638632
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_2
+      rect:
+        serializedVersion: 2
+        x: 1703
+        y: 1691
+        width: 125
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8c02a6a1533c7a740800000000000000
+      internalID: 5163310130647408840
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_4
+      rect:
+        serializedVersion: 2
+        x: 1928
+        y: 1428
+        width: 220
+        height: 289
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ba4ec1b70b57352f0800000000000000
+      internalID: -985314492623821653
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_5
+      rect:
+        serializedVersion: 2
+        x: 2579
+        y: 1408
+        width: 236
+        height: 298
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: eb10606b61571cbd0800000000000000
+      internalID: -2611677568494599746
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_6
+      rect:
+        serializedVersion: 2
+        x: 462
+        y: 1458
+        width: 219
+        height: 123
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5daca19f43c5d2fe0800000000000000
+      internalID: -1212211342105457963
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_7
+      rect:
+        serializedVersion: 2
+        x: 2224
+        y: 1570
+        width: 237
+        height: 61
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 08f5f69509c302cc0800000000000000
+      internalID: -3737921100044083328
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_8
+      rect:
+        serializedVersion: 2
+        x: 1112
+        y: 1483
+        width: 219
+        height: 86
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1b3284a9461d24d70800000000000000
+      internalID: 9026006833219249073
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_9
+      rect:
+        serializedVersion: 2
+        x: 1370
+        y: 1483
+        width: 220
+        height: 86
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 83089ef1b4d0c0720800000000000000
+      internalID: 2813638483508822072
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_10
+      rect:
+        serializedVersion: 2
+        x: 405
+        y: 780
+        width: 276
+        height: 175
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a50f88f659dd5f980800000000000000
+      internalID: -8505648687328202662
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_11
+      rect:
+        serializedVersion: 2
+        x: 726
+        y: 788
+        width: 276
+        height: 176
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b051345412ee7a630800000000000000
+      internalID: 3938378225822143755
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_12
+      rect:
+        serializedVersion: 2
+        x: 1046
+        y: 792
+        width: 277
+        height: 176
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1177535c66f119bd0800000000000000
+      internalID: -2625282581524547823
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_13
+      rect:
+        serializedVersion: 2
+        x: 1342
+        y: 788
+        width: 277
+        height: 176
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a07025237b69857b0800000000000000
+      internalID: -5235268853250783478
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_14
+      rect:
+        serializedVersion: 2
+        x: 1666
+        y: 833
+        width: 286
+        height: 161
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 004fee5e6d4ecb7b0800000000000000
+      internalID: -5207035457515359232
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_15
+      rect:
+        serializedVersion: 2
+        x: 1966
+        y: 828
+        width: 286
+        height: 274
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 371d78d1797bb8f40800000000000000
+      internalID: 5731876810422473075
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_16
+      rect:
+        serializedVersion: 2
+        x: 174
+        y: 166
+        width: 201
+        height: 40
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ef624b459915919f0800000000000000
+      internalID: -497276564854790402
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_17
+      rect:
+        serializedVersion: 2
+        x: 458
+        y: 8
+        width: 228
+        height: 326
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b4f8adbaa46423db0800000000000000
+      internalID: -4813707765180887221
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_18
+      rect:
+        serializedVersion: 2
+        x: 766
+        y: 12
+        width: 177
+        height: 223
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 176ad6a795744ede0800000000000000
+      internalID: -1304839542398933391
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_19
+      rect:
+        serializedVersion: 2
+        x: 1108
+        y: 124
+        width: 240
+        height: 116
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 15d20f0a15c24dad0800000000000000
+      internalID: -2678467149274534575
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_20
+      rect:
+        serializedVersion: 2
+        x: 1466
+        y: 133
+        width: 153
+        height: 227
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0db25f13a58cdb4f0800000000000000
+      internalID: -811272068146058288
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_21
+      rect:
+        serializedVersion: 2
+        x: 1791
+        y: 133
+        width: 224
+        height: 201
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e07e4d73e55f49c80800000000000000
+      internalID: -8316752826834032882
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_22
+      rect:
+        serializedVersion: 2
+        x: 2091
+        y: 99
+        width: 224
+        height: 243
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b99ad4af9750ed800800000000000000
+      internalID: 638954218581764507
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_23
+      rect:
+        serializedVersion: 2
+        x: 2404
+        y: 0
+        width: 223
+        height: 354
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0b9150c080c1fbc10800000000000000
+      internalID: 2071405174500694448
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_24
+      rect:
+        serializedVersion: 2
+        x: 2733
+        y: 8
+        width: 227
+        height: 326
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d2bb7b37b205d5f30800000000000000
+      internalID: 4565893744778787629
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Chapter-heat_25
+      rect:
+        serializedVersion: 2
+        x: 1796
+        y: 6
+        width: 223
+        height: 109
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a59b05177cc594fe0800000000000000
+      internalID: -1204329413675533990
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 395d7d994caaf9e44823fed8f907e2ad
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      Chapter-heat_0: -8285496352625886477
+      Chapter-heat_1: 2141520079255638632
+      Chapter-heat_10: -8505648687328202662
+      Chapter-heat_11: 3938378225822143755
+      Chapter-heat_12: -2625282581524547823
+      Chapter-heat_13: -5235268853250783478
+      Chapter-heat_14: -5207035457515359232
+      Chapter-heat_15: 5731876810422473075
+      Chapter-heat_16: -497276564854790402
+      Chapter-heat_17: -4813707765180887221
+      Chapter-heat_18: -1304839542398933391
+      Chapter-heat_19: -2678467149274534575
+      Chapter-heat_2: 5163310130647408840
+      Chapter-heat_20: -811272068146058288
+      Chapter-heat_21: -8316752826834032882
+      Chapter-heat_22: 638954218581764507
+      Chapter-heat_23: 2071405174500694448
+      Chapter-heat_24: 4565893744778787629
+      Chapter-heat_25: -1204329413675533990
+      Chapter-heat_3: 6756592074248881478
+      Chapter-heat_4: -985314492623821653
+      Chapter-heat_5: -2611677568494599746
+      Chapter-heat_6: -1212211342105457963
+      Chapter-heat_7: -3737921100044083328
+      Chapter-heat_8: 9026006833219249073
+      Chapter-heat_9: 2813638483508822072
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

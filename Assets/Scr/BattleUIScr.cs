@@ -30,11 +30,9 @@ public class BattleUIScr : MonoBehaviour
     public TMP_Text textHeating;
     public Image heatingFill;
 
-    public Color actionFree =
-        new Color32(0x00, 0xBF, 0xFE, 0xFF);
+    public Color actionFree = new Color32(0x00, 0xBF, 0xFE, 0xFF);
 
-    public Color actionUsed =
-        new Color32(0x0D, 0x00, 0x34, 0xFF);
+    public Color actionUsed = new Color32(0x0D, 0x00, 0x34, 0xFF);
 
     [Header("Панель дій")]
     public GameObject cyberneticButtonTemplate;

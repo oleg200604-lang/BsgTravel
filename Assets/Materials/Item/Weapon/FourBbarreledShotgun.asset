@@ -13,13 +13,58 @@ MonoBehaviour:
   m_Name: FourBbarreledShotgun
   m_EditorClassIdentifier: Assembly-CSharp::WeaponData
   weaponName: four-barreled shotgun
+  weaponType: 2
+  weaponPower: 00000000
   damage: 7
+  numberOfAttacks: 1
+  actionCost: 1
+  turn: 1
+  accuracy: 2
   range:
   - 2
   - 10
-  accuracy: 2
-  debuf: 0.1
-  turn: 1
-  numberOfAttacks: 1
-  weaponPower: 00000000
-  weaponType: 2
+  debuf: 0.2
+  maximumRange: 0
+  ignoreEvasion: 0
+  critical:
+    enabled: 1
+    damageMultiplier: 2
+  cover:
+    allowPeeking: 1
+    peekOffset: 0.5
+    targetExposureRadius: 0.45
+    tacticalCoverPenalty: 1
+    livingCoverPenalty: 0.5
+    shoulderDistance: 1.5
+    ignoreLivingCover: 0
+    canHitIntermediateTargets: 1
+    stopOnFirstHit: 0
+  reaction:
+    enabled: 1
+    angle: 90
+    range: 6
+    actionCost: 1
+    shots: 1
+    duration: 1
+    accuracyMultiplier: 1
+    damageMultiplier: 1
+    triggerOnMove: 1
+    triggerOnAttack: 0
+    interruptMovement: 0
+  boost:
+    enabled: 1
+    maxStacks: 3
+    damagePerStack: 2
+    damageMultiplierPerStack: 0
+    useEffectPower: 0
+    consumeOnAttack: 1
+    consumeAllStacks: 1
+    stacksConsumed: 1
+  electromagnetic:
+    targetHeating: 2
+    guaranteedHit: 1
+    dealDirectDamage: 0
+    allowCritical: 0
+    criticalHeatingMultiplier: 2
+  onHitEffects: []
+  onCriticalEffects: []
