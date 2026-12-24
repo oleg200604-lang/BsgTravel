@@ -199,7 +199,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 1
   m_MaskInteraction: 0
   m_Sprite: {fileID: 76940174553030370, guid: 54cf4cc3e7d29a24ea9e76fef88be74f, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -431,7 +431,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 1
   m_MaskInteraction: 0
   m_Sprite: {fileID: 2172678493785589679, guid: 54cf4cc3e7d29a24ea9e76fef88be74f, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -609,7 +609,7 @@ TilemapRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 1
+  m_SortingOrder: 0
   m_MaskInteraction: 0
   m_ChunkSize: {x: 32, y: 32, z: 32}
   m_ChunkCullingBounds: {x: 0, y: 0, z: 0}
@@ -951,6 +951,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4abfc99564d4ff6448fa9b15431796b5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMoveScr
+  puppet: {fileID: 0}
   team: {fileID: 0}
   moveSpeed: 4.5
   straightCost: 1
@@ -985,6 +986,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 227b7437a1a10874fb3060d813097e8d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChapterAttackScr
+  puppet: {fileID: 0}
   maxVisualRadius: 20
   debugAttack: 0
 --- !u!1 &277425933
@@ -2216,7 +2218,7 @@ TilemapRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 1
+  m_SortingOrder: 0
   m_MaskInteraction: 0
   m_ChunkSize: {x: 32, y: 32, z: 32}
   m_ChunkCullingBounds: {x: 0, y: 0, z: 0}
@@ -3227,6 +3229,136 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1883233325}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &754485732
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 754485733}
+  - component: {fileID: 754485734}
+  m_Layer: 0
+  m_Name: Unit
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &754485733
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 754485732}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1789579370}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &754485734
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 754485732}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 17d3f39b9f9d1e743b02b38888be1673, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PuppetScr
+  rightLeg: {fileID: 1796939420}
+  rightShin: {fileID: 659713628}
+  leftLeg: {fileID: 1318004605}
+  leftShin: {fileID: 970729097}
+  walkFrequency: 2
+  walkStride: 30
+  kneeBend: 40
+  pelvicBob: 0.025
+  walkBlendSpeed: 12
+  visualRoot: {fileID: 1789579370}
+  pelvic: {fileID: 1890148059}
+  body: {fileID: 2098538259}
+  neck: {fileID: 817655473}
+  head: {fileID: 78182601}
+  aimOrigin: {fileID: 1388151996}
+  weapon: {fileID: 1883233327}
+  rightArm:
+    upper: {fileID: 2088486647}
+    lower: {fileID: 794944581}
+    tip: {fileID: 2107012852}
+    fallbackTip: {x: 0, y: -0.25}
+    elbowPositive: 0
+  leftArm:
+    upper: {fileID: 1816936382}
+    lower: {fileID: 56639995}
+    tip: {fileID: 78329495}
+    fallbackTip: {x: 0, y: -0.25}
+    elbowPositive: 0
+  faceAimTarget: 1
+  autoDetectMovement: 1
+  movementDeadZone: 0.001
+  bodyCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: -90
+      value: -25
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: -60
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 60
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 90
+      value: 25
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  neckLimit: 45
+  headLimit: 45
+  neckShare: 0.5
+  poseSpeed: 15
+  bodyOffset: 0
+  neckOffset: 0
+  headOffset: 0
+  aiming: 0
+  moving: 0
+  target: {fileID: 0}
+  aimTarget: {x: 0, y: 0}
+  facing: 1
 --- !u!1 &794944580
 GameObject:
   m_ObjectHideFlags: 0
@@ -3307,7 +3439,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 1
   m_MaskInteraction: 0
   m_Sprite: {fileID: -6560411762668912344, guid: 54cf4cc3e7d29a24ea9e76fef88be74f, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -3400,7 +3532,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 1
   m_MaskInteraction: 0
   m_Sprite: {fileID: -8130258802459963703, guid: 54cf4cc3e7d29a24ea9e76fef88be74f, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -3492,7 +3624,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 1
   m_MaskInteraction: 0
   m_Sprite: {fileID: 638954218581764507, guid: 6b6b038812cdffc498a7f6f05fa88494, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -4328,7 +4460,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 1
   m_MaskInteraction: 0
   m_Sprite: {fileID: -1304839542398933391, guid: 6b6b038812cdffc498a7f6f05fa88494, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -4726,7 +4858,7 @@ TilemapRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 1
   m_MaskInteraction: 0
   m_ChunkSize: {x: 32, y: 32, z: 32}
   m_ChunkCullingBounds: {x: 0.0065217614, y: 0.0065217614, z: 0}
@@ -6303,7 +6435,7 @@ TilemapRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: -2
   m_MaskInteraction: 0
   m_ChunkSize: {x: 32, y: 32, z: 32}
   m_ChunkCullingBounds: {x: 0.0065217614, y: 0.0065217614, z: 0}
@@ -11934,7 +12066,6 @@ GameObject:
   - component: {fileID: 1789579377}
   - component: {fileID: 1789579376}
   - component: {fileID: 1789579374}
-  - component: {fileID: 1789579380}
   - component: {fileID: 1789579378}
   - component: {fileID: 1789579379}
   m_Layer: 0
@@ -11952,7 +12083,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1789579368}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -11960,7 +12091,7 @@ Transform:
   - {fileID: 1388151996}
   - {fileID: 1883233325}
   - {fileID: 1355466576}
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 754485733}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1789579371
 MonoBehaviour:
@@ -11974,6 +12105,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4abfc99564d4ff6448fa9b15431796b5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMoveScr
+  puppet: {fileID: 754485734}
   team: {fileID: 1126353056}
   moveSpeed: 4.5
   straightCost: 1
@@ -12062,6 +12194,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 227b7437a1a10874fb3060d813097e8d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChapterAttackScr
+  puppet: {fileID: 754485734}
   maxVisualRadius: 20
   debugAttack: 0
 --- !u!114 &1789579377
@@ -12146,94 +12279,6 @@ BoxCollider2D:
   m_AutoTiling: 0
   m_Size: {x: 0.85, y: 0.85}
   m_EdgeRadius: 0
---- !u!114 &1789579380
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1789579368}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 17d3f39b9f9d1e743b02b38888be1673, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PuppetScr
-  visualRoot: {fileID: 1355466576}
-  pelvic: {fileID: 1890148059}
-  body: {fileID: 2098538259}
-  neck: {fileID: 817655473}
-  head: {fileID: 78182601}
-  aimOrigin: {fileID: 1388151996}
-  weapon: {fileID: 1883233327}
-  rightArm:
-    upper: {fileID: 2088486647}
-    lower: {fileID: 794944581}
-    tip: {fileID: 2107012852}
-    fallbackTip: {x: 0, y: -0.25}
-    elbowPositive: 1
-  leftArm:
-    upper: {fileID: 2088486647}
-    lower: {fileID: 794944581}
-    tip: {fileID: 78329495}
-    fallbackTip: {x: 0, y: -0.25}
-    elbowPositive: 1
-  faceAimTarget: 1
-  autoDetectMovement: 1
-  movementDeadZone: 0.001
-  bodyCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: -90
-      value: -25
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    - serializedVersion: 3
-      time: -60
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    - serializedVersion: 3
-      time: 60
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    - serializedVersion: 3
-      time: 90
-      value: 25
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  neckLimit: 45
-  headLimit: 45
-  neckShare: 0.5
-  poseSpeed: 15
-  bodyOffset: 0
-  neckOffset: 0
-  headOffset: 0
-  aiming: 0
-  moving: 0
-  target: {fileID: 0}
-  aimTarget: {x: 0, y: 0}
-  facing: 1
 --- !u!1 &1793953611
 GameObject:
   m_ObjectHideFlags: 0
@@ -12473,7 +12518,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 1
   m_MaskInteraction: 0
   m_Sprite: {fileID: 1691447945016678252, guid: 54cf4cc3e7d29a24ea9e76fef88be74f, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -12813,7 +12858,7 @@ Transform:
   m_GameObject: {fileID: 1883233324}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.114, y: 0.304, z: -0.0725}
+  m_LocalPosition: {x: 0.272, y: 0.316, z: -0.05}
   m_LocalScale: {x: 0.45, y: 0.45, z: 0.45}
   m_ConstrainProportionsScale: 1
   m_Children:
@@ -12869,7 +12914,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 1
   m_MaskInteraction: 0
   m_Sprite: {fileID: -599679859947678402, guid: b12bfb8803ac1af46a0b8fb1b34a4637, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -12900,15 +12945,16 @@ MonoBehaviour:
   twoHanded: 1
   idlePose:
     position: {x: 0.114, y: 0.267}
-    angle: 18.58
+    angle: -18.58
   movingPose:
     position: {x: 0.114, y: 0.304}
     angle: 0
   aimPose:
-    position: {x: 0, y: 0}
-    angle: 0
+    position: {x: 0.3, y: 0.41}
+    angle: 15
   barrelAngle: 0
   orbitAimPosition: 1
+  depthZ: -0.05
 --- !u!1 &1890148058
 GameObject:
   m_ObjectHideFlags: 0
@@ -12991,7 +13037,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 1
   m_MaskInteraction: 0
   m_Sprite: {fileID: -6833462928769537504, guid: 54cf4cc3e7d29a24ea9e76fef88be74f, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -13865,7 +13911,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 1
   m_MaskInteraction: 0
   m_Sprite: {fileID: -7596343746591972646, guid: 54cf4cc3e7d29a24ea9e76fef88be74f, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -14035,7 +14081,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 1
   m_MaskInteraction: 0
   m_Sprite: {fileID: -1287026930553288479, guid: 54cf4cc3e7d29a24ea9e76fef88be74f, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -14150,7 +14196,7 @@ SceneRoots:
   - {fileID: 519420032}
   - {fileID: 619394802}
   - {fileID: 1424634428}
-  - {fileID: 1789579370}
+  - {fileID: 754485733}
   - {fileID: 256955912}
   - {fileID: 1969911266}
   - {fileID: 240343868}

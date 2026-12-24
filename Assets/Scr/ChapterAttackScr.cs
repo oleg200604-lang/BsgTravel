@@ -11,7 +11,7 @@ public class ChapterAttackScr : MonoBehaviour
     // ==================================================
     // SETTINGS
     // ==================================================
-
+    public PuppetScr puppet;
     [Header("Visualization")]
     [Min(1)]
     public int maxVisualRadius = 20;
@@ -130,9 +130,7 @@ public class ChapterAttackScr : MonoBehaviour
     // INITIALIZATION
     // ==================================================
 
-    public void Initialize(
-        Tilemap tilemaps,
-        BattleManagerScr manager)
+    public void Initialize(Tilemap tilemaps, BattleManagerScr manager)
     {
         tilemap = tilemaps;
         battle = manager;
@@ -141,6 +139,7 @@ public class ChapterAttackScr : MonoBehaviour
 
         moveScr = GetComponent<ChapterMoveScr>();
         chapterScr = GetComponent<ChapterScr>();
+
 
         if (solidmap == null)
         {
@@ -215,12 +214,25 @@ public class ChapterAttackScr : MonoBehaviour
 
     public void CancelAttack()
     {
+        bool wasAiming = aimingAttack || hasPreview;
+
         aimingAttack = false;
         hasPreview = false;
 
         activeWeapon = null;
 
         availableProvocateurs.Clear();
+
+        if (puppet != null && wasAiming)
+        {
+            puppet.SetAiming(false);
+
+            if (moveScr == null || !moveScr.IsMoving)
+            {
+                puppet.SetMoving(false);
+                puppet.UseAutomaticMovement();
+            }
+        }
 
         ClearHighlights();
     }
@@ -246,6 +258,9 @@ public class ChapterAttackScr : MonoBehaviour
         {
             hasPreview = false;
 
+            if (puppet != null)
+                puppet.SetAiming(false);
+
             Redraw();
 
             return;
@@ -261,6 +276,17 @@ public class ChapterAttackScr : MonoBehaviour
 
         targetCell = target;
         hasPreview = true;
+
+        // Puppet aiming integration.
+        if (puppet != null)
+        {
+            Vector3 worldTarget =
+                tilemap.GetCellCenterWorld(targetCell);
+
+            puppet.SetMoving(false);
+            puppet.SetAimTarget((Vector2)worldTarget);
+            puppet.SetAiming(true);
+        }
 
         Redraw();
     }

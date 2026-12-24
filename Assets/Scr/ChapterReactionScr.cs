@@ -88,7 +88,40 @@ public class ChapterReactionScr : MonoBehaviour
     // ==================================================
     // DIRECTIONS
     // ==================================================
+    public bool TryGetPuppetAim(out Vector2 worldTarget)
+    {
+        worldTarget = Vector2.zero;
 
+        if (!IsOperational())
+            return false;
+
+        if (movement.IsMoving)
+            return false;
+
+        if (!active && !(aiming && hasPreview))
+            return false;
+
+        if (directionIndex < 0 ||
+            directionIndex >= Directions.Length)
+            return false;
+
+        Vector3Int direction = Directions[directionIndex];
+
+        Vector3 origin = battle.tilemap.GetCellCenterWorld(
+            movement.CurrentCell
+        );
+
+        Vector3 destination = battle.tilemap.GetCellCenterWorld(
+            movement.CurrentCell + direction
+        );
+
+        Vector2 worldDirection = destination - origin;
+
+        worldTarget = (Vector2)origin +
+                      worldDirection.normalized * 20f;
+
+        return true;
+    }
     private static readonly Vector3Int[] Directions =
     {
         new Vector3Int(0, 1, 0),

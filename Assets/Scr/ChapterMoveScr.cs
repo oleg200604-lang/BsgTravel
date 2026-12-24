@@ -5,6 +5,8 @@ using System.Collections.Generic;
 
 public class ChapterMoveScr : MonoBehaviour
 {
+    public PuppetScr puppet;
+
     private Tilemap tilemap;
     private Tilemap solidmap;
     private Tilemap highlightmap;
@@ -74,12 +76,7 @@ public class ChapterMoveScr : MonoBehaviour
     // INITIALIZATION
     // ==================================================
 
-    public void Initialize(
-        Tilemap tilemaps,
-        Tilemap solidmaps,
-        Tilemap highlightmaps,
-        Tile[] tileset,
-        BattleManagerScr manager)
+    public void Initialize(Tilemap tilemaps, Tilemap solidmaps, Tilemap highlightmaps, Tile[] tileset, BattleManagerScr manager)
     {
         tilemap = tilemaps;
         solidmap = solidmaps;
@@ -98,6 +95,12 @@ public class ChapterMoveScr : MonoBehaviour
 
         transform.position =
             tilemap.GetCellCenterWorld(currentCell);
+
+        if (puppet != null)
+        {
+            puppet.SetAiming(false);
+            puppet.SetMoving(false);
+        }
     }
 
     private void Update()
@@ -221,8 +224,38 @@ public class ChapterMoveScr : MonoBehaviour
         SetHighlight(targetCell, tiles[0]);
 
         battle.CommandCancel();
-    }
 
+        UpdatePuppetMovement();
+    }
+    private void UpdatePuppetMovement()
+    {
+        if (!puppet)
+            puppet = GetComponentInChildren<PuppetScr>(true);
+
+        if (!puppet)
+            return;
+
+        if (!isMoving || pathIndex >= path.Count)
+        {
+            puppet.SetMoving(false);
+            return;
+        }
+
+        Vector3 nextPoint =
+            tilemap.GetCellCenterWorld(path[pathIndex]);
+
+        Vector2 direction =
+            nextPoint - transform.position;
+
+        puppet.SetAiming(false);
+
+        if (direction.sqrMagnitude > 0.000001f)
+        {
+            puppet.SetMoveDirection(direction);
+        }
+
+        puppet.SetMoving(true);
+    }
     private bool CanContinueMovement()
     {
         return !battle.battleOver &&
@@ -259,6 +292,8 @@ public class ChapterMoveScr : MonoBehaviour
         Vector3 pointWorld =
             tilemap.GetCellCenterWorld(nextCell);
 
+        UpdatePuppetMovement();
+
         transform.position = Vector3.MoveTowards(
             transform.position,
             pointWorld,
@@ -275,7 +310,6 @@ public class ChapterMoveScr : MonoBehaviour
         currentCell = nextCell;
         pathIndex++;
 
-        // Notify systems before finishing the movement.
         OnCellEntered?.Invoke(this, currentCell);
 
         if (!isMoving)
@@ -286,7 +320,6 @@ public class ChapterMoveScr : MonoBehaviour
             this
         );
 
-        // Reaction may stop or kill this unit.
         if (!isMoving)
             return;
 
@@ -307,6 +340,8 @@ public class ChapterMoveScr : MonoBehaviour
 
         isMoving = false;
 
+        UpdatePuppetMovement();
+
         pathIndex = 0;
 
         path.Clear();
@@ -324,7 +359,6 @@ public class ChapterMoveScr : MonoBehaviour
 
         ChapterReactionScr.RefreshAllZones(battle);
     }
-
     public void StopMovement()
     {
         bool wasMoving = isMoving;
@@ -333,6 +367,9 @@ public class ChapterMoveScr : MonoBehaviour
         aiming = false;
         hasPreview = false;
 
+        if (wasMoving)
+            UpdatePuppetMovement();
+
         pathIndex = 0;
 
         path.Clear();
@@ -340,9 +377,7 @@ public class ChapterMoveScr : MonoBehaviour
         if (tilemap != null)
         {
             transform.position =
-                tilemap.GetCellCenterWorld(
-                    currentCell
-                );
+                tilemap.GetCellCenterWorld(currentCell);
         }
 
         ClearHighlights();

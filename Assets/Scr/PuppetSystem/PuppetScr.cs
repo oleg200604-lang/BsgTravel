@@ -6,6 +6,35 @@ public class PuppetScr : MonoBehaviour
     // ========================================
     // REFERENCES
     // ========================================
+    [Header("Leg References")]
+    public Transform rightLeg;
+    public Transform rightShin;
+
+    public Transform leftLeg;
+    public Transform leftShin;
+
+    [Header("Walk Animation")]
+    public float walkFrequency = 2f;
+    public float walkStride = 30f;
+    public float kneeBend = 40f;
+    public float pelvicBob = 0.025f;
+    public float walkBlendSpeed = 12f;
+
+    private Quaternion rightLegRest;
+    private Quaternion rightShinRest;
+
+    private Quaternion leftLegRest;
+    private Quaternion leftShinRest;
+
+    private Vector3 pelvicRestPosition;
+
+    private float walkPhase;
+    private float walkWeight;
+
+    private ChapterReactionScr reaction;
+
+    private bool effectiveAiming;
+
 
     [Header("Visual Hierarchy")]
     public Transform visualRoot;
@@ -87,6 +116,142 @@ public class PuppetScr : MonoBehaviour
     // ========================================
     // AUTOMATIC REFERENCES
     // ========================================
+
+    private void InitializeWalk()
+    {
+        reaction = GetComponentInParent<ChapterReactionScr>();
+
+        // Automatically find leg bones.
+        foreach (Transform t in
+                 visualRoot.GetComponentsInChildren<Transform>(true))
+        {
+            switch (t.name)
+            {
+                case "LegR":
+                    if (!rightLeg)
+                        rightLeg = t;
+                    break;
+
+                case "LegR1":
+                    if (!rightShin)
+                        rightShin = t;
+                    break;
+
+                case "LegL":
+                    if (!leftLeg)
+                        leftLeg = t;
+                    break;
+
+                case "LegL1":
+                    if (!leftShin)
+                        leftShin = t;
+                    break;
+            }
+        }
+
+        // Validate references.
+        if (!rightLeg || !rightShin ||
+            !leftLeg || !leftShin)
+        {
+            Debug.LogError(
+                "Puppet: Missing leg bones.",
+                this
+            );
+        }
+
+        // Save default rotations.
+        if (rightLeg)
+            rightLegRest = rightLeg.localRotation;
+
+        if (rightShin)
+            rightShinRest = rightShin.localRotation;
+
+        if (leftLeg)
+            leftLegRest = leftLeg.localRotation;
+
+        if (leftShin)
+            leftShinRest = leftShin.localRotation;
+
+        if (pelvic)
+            pelvicRestPosition = pelvic.localPosition;
+    }
+
+    private void UpdateWalk(float dt)
+    {
+        float desiredWeight = moving ? 1f : 0f;
+
+        walkWeight = Mathf.MoveTowards(
+            walkWeight,
+            desiredWeight,
+            walkBlendSpeed * dt
+        );
+
+        if (moving || walkWeight > 0.001f)
+        {
+            walkPhase += dt * walkFrequency * Mathf.PI * 2f;
+            walkPhase = Mathf.Repeat(walkPhase, Mathf.PI * 2f);
+        }
+        else
+        {
+            walkPhase = 0f;
+        }
+
+        float cycle = Mathf.Sin(walkPhase);
+
+        float rightAngle =
+            cycle * walkStride * walkWeight;
+
+        float leftAngle =
+            -cycle * walkStride * walkWeight;
+
+        float rightKnee =
+            Mathf.Max(0f, -cycle) *
+            kneeBend * walkWeight;
+
+        float leftKnee =
+            Mathf.Max(0f, cycle) *
+            kneeBend * walkWeight;
+
+        if (rightLeg)
+        {
+            rightLeg.localRotation =
+                rightLegRest *
+                Quaternion.Euler(0, 0, rightAngle);
+        }
+
+        if (leftLeg)
+        {
+            leftLeg.localRotation =
+                leftLegRest *
+                Quaternion.Euler(0, 0, leftAngle);
+        }
+
+        if (rightShin)
+        {
+            rightShin.localRotation =
+                rightShinRest *
+                Quaternion.Euler(0, 0, -rightKnee);
+        }
+
+        if (leftShin)
+        {
+            leftShin.localRotation =
+                leftShinRest *
+                Quaternion.Euler(0, 0, -leftKnee);
+        }
+
+        if (pelvic)
+        {
+            float height =
+                Mathf.Abs(cycle) *
+                pelvicBob *
+                walkWeight;
+
+            pelvic.localPosition =
+                pelvicRestPosition +
+                Vector3.up * height;
+        }
+    }
 
     [ContextMenu("Find Puppet References")]
     public void FindReferences()
@@ -253,11 +418,31 @@ public class PuppetScr : MonoBehaviour
                 visualRoot.position.z
             );
 
+        effectiveAiming = aiming;
+
+        // Reaction has lower priority than manual attack.
+        if (!aiming && !moving && reaction != null)
+        {
+            if (reaction.TryGetPuppetAim(
+                    out Vector2 reactionTarget))
+            {
+                effectiveAiming = true;
+
+                goal = new Vector3(
+                    reactionTarget.x,
+                    reactionTarget.y,
+                    visualRoot.position.z
+                );
+            }
+        }
+
         Transform origin = aimOrigin
             ? aimOrigin
             : visualRoot;
 
         UpdateOrientation(origin, goal);
+
+        UpdateWalk(dt);
 
         Vector2 delta =
             visualRoot.InverseTransformPoint(goal) -
@@ -308,9 +493,7 @@ public class PuppetScr : MonoBehaviour
     // ORIENTATION
     // ========================================
 
-    private void UpdateOrientation(
-        Transform origin,
-        Vector3 goal)
+    private void UpdateOrientation(Transform origin, Vector3 goal)
     {
         Vector3 worldDelta = goal - origin.position;
 
@@ -330,13 +513,13 @@ public class PuppetScr : MonoBehaviour
             Quaternion.Inverse(visualRoot.localRotation) *
             parentMove;
 
-        if (aiming &&
+        if (effectiveAiming &&
             faceAimTarget &&
             Mathf.Abs(parentDelta.x) > 0.0001f)
         {
             SetFacing(parentDelta.x > 0 ? 1 : -1);
         }
-        else if (!(aiming && faceAimTarget) &&
+        else if (!(effectiveAiming && faceAimTarget) &&
                  moving &&
                  Mathf.Abs(parentMove.x) > 0.0001f)
         {
@@ -358,7 +541,7 @@ public class PuppetScr : MonoBehaviour
     {
         float elevation = Mathf.Clamp(angle, -90f, 90f);
 
-        float desiredBody = aiming
+        float desiredBody = effectiveAiming
             ? bodyCurve.Evaluate(elevation)
             : 0f;
 
@@ -387,7 +570,7 @@ public class PuppetScr : MonoBehaviour
             ? Mathf.Atan2(look.y, look.x) * Mathf.Rad2Deg
             : 0f;
 
-        float residual = aiming
+        float residual = effectiveAiming
             ? Mathf.DeltaAngle(bodyAngle, lookAngle)
             : 0f;
 
@@ -410,7 +593,7 @@ public class PuppetScr : MonoBehaviour
         if (!head)
             return;
 
-        float desiredHead = aiming
+        float desiredHead = effectiveAiming
             ? Mathf.Clamp(
                 Mathf.DeltaAngle(
                     bodyAngle + neckAngle,
@@ -436,33 +619,25 @@ public class PuppetScr : MonoBehaviour
     // WEAPON
     // ========================================
 
-    private void UpdateWeapon(
-        Transform origin,
-        Vector3 goal,
-        float angle,
-        float blend)
+    private void UpdateWeapon(Transform origin, Vector3 goal, float angle, float blend)
     {
         Transform w = weapon.transform;
 
         if (w.parent != visualRoot)
             return;
 
-        // Select weapon pose.
-
         WeaponPoseScr.Pose pose;
 
-        if (aiming)
+        if (effectiveAiming)
             pose = weapon.aimPose;
         else if (moving)
             pose = weapon.movingPose;
         else
             pose = weapon.idlePose;
 
-        // Calculate weapon position.
-
         Vector3 offset = pose.position;
 
-        if (aiming && weapon.orbitAimPosition)
+        if (effectiveAiming && weapon.orbitAimPosition)
         {
             offset =
                 Quaternion.Euler(0, 0, angle) * offset;
@@ -478,19 +653,15 @@ public class PuppetScr : MonoBehaviour
             blend
         );
 
-        // Fix weapon local Z depth.
-
         Vector3 localPosition = w.localPosition;
 
         localPosition.z = weapon.depthZ;
 
         w.localPosition = localPosition;
 
-        // Calculate weapon rotation.
-
         float rotationZ = pose.angle;
 
-        if (aiming)
+        if (effectiveAiming)
         {
             Vector2 direction =
                 visualRoot.InverseTransformPoint(goal) -
@@ -515,6 +686,76 @@ public class PuppetScr : MonoBehaviour
     // ========================================
     // ARMS IK
     // ========================================
+
+
+
+    private void UpdatePuppetAim(
+    GameObject unit,
+    Vector3 targetPosition)
+    {
+        if (!unit)
+            return;
+
+        PuppetScr puppet =
+            unit.GetComponentInChildren<PuppetScr>();
+
+        if (!puppet)
+            return;
+
+        puppet.SetMoving(false);
+        puppet.SetAimTarget((Vector2)targetPosition);
+        puppet.SetAiming(true);
+    }
+
+    private void StopPuppetAim(GameObject unit)
+    {
+        if (!unit)
+            return;
+
+        PuppetScr puppet =
+            unit.GetComponentInChildren<PuppetScr>();
+
+        if (!puppet)
+            return;
+
+        puppet.SetAiming(false);
+        puppet.UseAutomaticMovement();
+    }
+
+    private void StartPuppetMovement(
+    GameObject unit,
+    Vector3 destination)
+    {
+        if (!unit)
+            return;
+
+        PuppetScr puppet =
+            unit.GetComponentInChildren<PuppetScr>();
+
+        if (!puppet)
+            return;
+
+        Vector2 direction =
+            destination - unit.transform.position;
+
+        puppet.SetAiming(false);
+        puppet.SetMoveDirection(direction);
+    }
+
+    private void StopPuppetMovement(GameObject unit)
+    {
+        if (!unit)
+            return;
+
+        PuppetScr puppet =
+            unit.GetComponentInChildren<PuppetScr>();
+
+        if (!puppet)
+            return;
+
+        puppet.SetMoving(false);
+        puppet.UseAutomaticMovement();
+    }
 
     private void UpdateArms()
     {
