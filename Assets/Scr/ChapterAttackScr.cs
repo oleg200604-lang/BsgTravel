@@ -8,15 +8,16 @@ using Random = UnityEngine.Random;
 [RequireComponent(typeof(ChapterScr))]
 public class ChapterAttackScr : MonoBehaviour
 {
+    private BattleRulesScr Rules => battle != null ? battle.Rules : BattleRulesScr.Default;
+
     // ==================================================
     // SETTINGS
     // ==================================================
     public PuppetScr puppet;
     [Header("Visualization")]
-    [Min(1)]
-    public int maxVisualRadius = 20;
+    public int maxVisualRadius => Rules.maxVisualRadius;
 
-    public bool debugAttack = false;
+    public bool debugAttack => Rules.debugAttack;
 
     // ==================================================
     // REFERENCES
