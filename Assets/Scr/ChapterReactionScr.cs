@@ -8,38 +8,31 @@ using UnityEngine.Tilemaps;
 [RequireComponent(typeof(ChapterAttackScr))]
 public class ChapterReactionScr : MonoBehaviour
 {
+    private BattleRulesScr Rules => battle != null ? battle.Rules : BattleRulesScr.Default;
+
     // ==================================================
     // VISUAL SETTINGS
     // ==================================================
     private static int nextReactionSourceId = 0;
     private int reactionSourceId;
-    [Header("Visualization")]
+    public Color directionColor => Rules.directionColor;
 
-    public Color directionColor =
-        new Color(0.2f, 0.6f, 1f, 0.8f);
+    public Color selectedDirectionColor => Rules.selectedDirectionColor;
 
-    public Color selectedDirectionColor =
-        new Color(1f, 0.8f, 0.1f, 1f);
+    public Color previewColor => Rules.previewColor;
 
-    public Color previewColor =
-        new Color(1f, 0.75f, 0.1f, 0.65f);
+    public Color activeColor => Rules.activeColor;
 
-    public Color activeColor =
-        new Color(1f, 0.45f, 0.1f, 0.45f);
+    public Color blindColor => Rules.blindColor;
 
-    public Color blindColor =
-        new Color(0.4f, 0.4f, 0.4f, 0.2f);
+    public bool showBlindCells => Rules.showBlindCells;
+    public bool colorByAccuracy => Rules.colorByAccuracy;
+    public bool showActiveZone => Rules.showActiveZone;
+    public bool showEnemyZones => Rules.showEnemyZones;
 
-    public bool showBlindCells = false;
-    public bool colorByAccuracy = true;
-    public bool showActiveZone = true;
-    public bool showEnemyZones = false;
-
-    [Header("Behaviour")]
-
-    public bool cancelOnOwnerMove = true;
-    public bool cancelOnOwnerAttack = true;
-    public bool debugReaction = false;
+    public bool cancelOnOwnerMove => Rules.cancelOnOwnerMove;
+    public bool cancelOnOwnerAttack => Rules.cancelOnOwnerAttack;
+    public bool debugReaction => Rules.debugReaction;
 
     // ==================================================
     // REFERENCES
