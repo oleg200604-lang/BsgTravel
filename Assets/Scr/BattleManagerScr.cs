@@ -15,6 +15,10 @@ public enum Command
 
 public class BattleManagerScr : MonoBehaviour
 {
+    [Header("Global Rules")]
+    public BattleRulesScr rules;
+    public BattleRulesScr Rules => rules != null ? rules : BattleRulesScr.Default;
+
     [Header("Tilemaps")]
 
     public Tilemap tilemap;
@@ -73,6 +77,8 @@ public class BattleManagerScr : MonoBehaviour
     private void Awake()
     {
         mouseInput = new MouseInput();
+        if (rules == null)
+            Debug.LogWarning("BattleRules asset is missing; using shared defaults.", this);
 
         for (int i = 0; i < teams.Count; i++)
         {
@@ -90,6 +96,8 @@ public class BattleManagerScr : MonoBehaviour
 
                 ChapterScr state =
                     unit.GetComponent<ChapterScr>();
+
+                state.InitializeRules(Rules);
 
                 state.canEnterCritical =
                     i == playerTeam;
