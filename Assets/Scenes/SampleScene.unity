@@ -3278,10 +3278,10 @@ MonoBehaviour:
   rightShin: {fileID: 659713628}
   leftLeg: {fileID: 1318004605}
   leftShin: {fileID: 970729097}
-  walkFrequency: 2
-  walkStride: 30
-  kneeBend: 40
-  pelvicBob: 0.025
+  walkFrequency: 1.2
+  walkStride: 20
+  kneeBend: 30
+  pelvicBob: 0.02
   walkBlendSpeed: 12
   visualRoot: {fileID: 1789579370}
   pelvic: {fileID: 1890148059}

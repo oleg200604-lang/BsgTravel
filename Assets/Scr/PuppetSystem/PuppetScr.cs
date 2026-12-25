@@ -361,7 +361,6 @@ public class PuppetScr : MonoBehaviour
             return;
         }
 
-        // Prevent duplicated arm references.
         if ((rightArm.upper &&
              rightArm.upper == leftArm.upper) ||
             (rightArm.lower &&
@@ -387,6 +386,9 @@ public class PuppetScr : MonoBehaviour
 
         rightArm.Initialize();
         leftArm.Initialize();
+
+        // Initialize legs, pelvic and reaction.
+        InitializeWalk();
 
         lastPosition = transform.position;
 
