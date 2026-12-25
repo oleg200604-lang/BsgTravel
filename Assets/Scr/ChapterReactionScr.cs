@@ -636,43 +636,13 @@ public class ChapterReactionScr : MonoBehaviour
 
     private bool IsEnemy(ChapterMoveScr target)
     {
-        if (target == null ||
-            target == movement ||
-            battle == null)
+        if (battle == null)
             return false;
 
-        int ownerTeam = -1;
-        int targetTeam = -1;
-
-        for (int i = 0; i < battle.teams.Count; i++)
-        {
-            TeamScr team = battle.teams[i];
-
-            if (team == null)
-                continue;
-
-            if (team.chapter.Contains(movement))
-                ownerTeam = i;
-
-            if (team.chapter.Contains(target))
-                targetTeam = i;
-        }
-
-        if (ownerTeam < 0 ||
-            targetTeam < 0 ||
-            ownerTeam == targetTeam)
-            return false;
-
-        int[] enemies =
-            battle.teams[ownerTeam].enemy;
-
-        if (enemies == null)
-            return false;
-
-        return Array.IndexOf(
-            enemies,
-            targetTeam
-        ) >= 0;
+        return battle.Registry.IsEnemy(
+            movement,
+            target
+        );
     }
 
     // ==================================================

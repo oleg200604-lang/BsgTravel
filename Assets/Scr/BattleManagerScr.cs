@@ -1,8 +1,8 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.Tilemaps;
-using System.Collections.Generic;
 
 public enum Command
 {
@@ -65,6 +65,7 @@ public class BattleManagerScr : MonoBehaviour
     private ChapterAttackScr selectedAttack;
     private ChapterCyberneticScr selectedCybernetic;
     private ChapterReactionScr selectedReaction;
+    public BattleRegistryScr Registry { get; } =  new BattleRegistryScr();
 
     public int selectedCyberneticIndex;
 
@@ -101,7 +102,7 @@ public class BattleManagerScr : MonoBehaviour
         {
             TeamScr team = teams[i];
 
-            if (team == null)
+            if (team == null || team.chapter == null)
                 continue;
 
             foreach (ChapterMoveScr unit in team.chapter)
@@ -111,9 +112,7 @@ public class BattleManagerScr : MonoBehaviour
         }
     }
 
-    public void InitializeChapter(
-        ChapterMoveScr unit,
-        int teamIndex)
+    public void InitializeChapter(ChapterMoveScr unit, int teamIndex)
     {
         if (unit == null ||
             rules == null ||
@@ -167,15 +166,6 @@ public class BattleManagerScr : MonoBehaviour
         state.InitializeRules(rules);
 
         // ==============================================
-        // EVENTS
-        // ==============================================
-
-        state.OnDied += HandleChapterDeath;
-        state.OnCritical += HandleChapterCritical;
-
-        unit.OnMoveFinished += HandleMoveFinished;
-
-        // ==============================================
         // MOVEMENT
         // ==============================================
 
@@ -186,6 +176,32 @@ public class BattleManagerScr : MonoBehaviour
             tiles,
             this
         );
+
+        // ==============================================
+        // REGISTRY
+        // ==============================================
+
+        if (!Registry.Register(
+                unit,
+                team,
+                teamIndex))
+        {
+            Debug.LogError(
+                $"Failed to register unit: {unit.name}",
+                unit
+            );
+
+            return;
+        }
+
+        // ==============================================
+        // EVENTS
+        // ==============================================
+
+        state.OnDied += HandleChapterDeath;
+        state.OnCritical += HandleChapterCritical;
+
+        unit.OnMoveFinished += HandleMoveFinished;
 
         // ==============================================
         // ATTACK
@@ -253,6 +269,9 @@ public class BattleManagerScr : MonoBehaviour
 
     private void OnDestroy()
     {
+        Registry.Clear();
+
+        ChapterReactionScr.ReleaseVisualization(this);
         foreach (ChapterMoveScr unit in initializedChapters)
         {
             if (unit == null)
@@ -635,33 +654,13 @@ public class BattleManagerScr : MonoBehaviour
     // ==================================================
 
     public bool IsCellOccupied(
-        Vector3Int cell,
-        ChapterMoveScr ignore)
+    Vector3Int cell,
+    ChapterMoveScr ignore = null)
     {
-        foreach (TeamScr team in teams)
-        {
-            if (team == null)
-                continue;
-
-            foreach (ChapterMoveScr unit in team.chapter)
-            {
-                if (unit == null ||
-                    unit == ignore ||
-                    !unit.gameObject.activeInHierarchy)
-                    continue;
-
-                ChapterScr state =
-                    unit.GetComponent<ChapterScr>();
-
-                if (state != null && state.IsDead)
-                    continue;
-
-                if (unit.CurrentCell == cell)
-                    return true;
-            }
-        }
-
-        return false;
+        return Registry.IsCellOccupied(
+            cell,
+            ignore
+        );
     }
 
     // ==================================================
@@ -698,6 +697,8 @@ public class BattleManagerScr : MonoBehaviour
         if (unit == null)
             return;
 
+        Registry.Unregister(unit);
+
         if (selected == unit)
             DeselectCurrent();
 
@@ -721,35 +722,12 @@ public class BattleManagerScr : MonoBehaviour
     // ==================================================
 
     private int CountUnits(
-        int teamIndex,
-        bool excludeCritical)
+    int teamIndex,
+    bool excludeCritical)
     {
-        if (teamIndex < 0 ||
-            teamIndex >= teams.Count ||
-            teams[teamIndex] == null)
-            return 0;
-
-        int count = 0;
-
-        foreach (ChapterMoveScr unit in
-                 teams[teamIndex].chapter)
-        {
-            if (unit == null)
-                continue;
-
-            ChapterScr state =
-                unit.GetComponent<ChapterScr>();
-
-            if (state == null || state.IsDead)
-                continue;
-
-            if (excludeCritical && state.IsCritical)
-                continue;
-
-            count++;
-        }
-
-        return count;
+        return excludeCritical
+            ? Registry.CountCombatants(teamIndex)
+            : Registry.CountAlive(teamIndex);
     }
 
     public void CheckBattleResult()

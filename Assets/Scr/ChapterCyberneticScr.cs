@@ -409,38 +409,12 @@ public class ChapterCyberneticScr : MonoBehaviour
 
     private ChapterMoveScr GetChapterAt(Vector3Int cell)
     {
-        foreach (TeamScr team in battle.teams)
-        {
-            if (team == null)
-                continue;
-
-            foreach (ChapterMoveScr chapter in team.chapter)
-            {
-                if (chapter == null ||
-                    chapter.CurrentCell != cell)
-                    continue;
-
-                ChapterScr state =
-                    chapter.GetComponent<ChapterScr>();
-
-                if (state != null && !state.IsDead)
-                    return chapter;
-            }
-        }
-
-        return null;
+        return battle.Registry.GetChapterAt(cell);
     }
 
     private TeamScr GetTeam(ChapterMoveScr chapter)
     {
-        foreach (TeamScr team in battle.teams)
-        {
-            if (team != null &&
-                team.chapter.Contains(chapter))
-                return team;
-        }
-
-        return null;
+        return battle.Registry.GetTeam(chapter);
     }
 }
 
