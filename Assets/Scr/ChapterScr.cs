@@ -62,20 +62,15 @@ public class ChapterScr : MonoBehaviour
     [Header("Effects")]
     public List<Effect> effects = new List<Effect>();
 
-    [Min(1)]
     public int stunImmunityTurns => Rules.stunImmunityTurns;
 
     [Header("Critical condition")]
     public bool canEnterCritical;
 
-    [Min(1)]
     public int criticalTurns => Rules.criticalTurns;
 
-    [Header("Overload")]
-    [Min(0f)]
     public float overloadDamage => Rules.overloadDamage;
 
-    [Min(1f)]
     public float robotOverloadMultiplier => Rules.robotOverloadMultiplier;
 
     // ==================================================
