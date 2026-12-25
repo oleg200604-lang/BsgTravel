@@ -24,6 +24,7 @@ public class BattleRulesScr : ScriptableObject
     public bool allowCornerCutting = false;
     public bool limitByDistance = true;
     [Header("Attack")]
+    [Min(1)]
     public int maxVisualRadius = 20;
     public bool debugAttack = false;
     [Header("Reaction")]
@@ -40,8 +41,12 @@ public class BattleRulesScr : ScriptableObject
     public bool cancelOnOwnerAttack = true;
     public bool debugReaction = false;
     [Header("Character")]
+    [Min(1)]
     public int stunImmunityTurns = 2;
+    [Min(1)]
     public int criticalTurns = 3;
+    [Min(0f)]
     public float overloadDamage = 1f;
+    [Min(1f)]
     public float robotOverloadMultiplier = 10f;
 }
