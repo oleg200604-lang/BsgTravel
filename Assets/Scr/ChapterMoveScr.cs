@@ -5,6 +5,8 @@ using System.Collections.Generic;
 
 public class ChapterMoveScr : MonoBehaviour
 {
+    private BattleRulesScr Rules => battle != null ? battle.Rules : BattleRulesScr.Default;
+
     public PuppetScr puppet;
 
     private Tilemap tilemap;
@@ -27,15 +29,13 @@ public class ChapterMoveScr : MonoBehaviour
     public event Action<ChapterMoveScr, Vector3Int>
         OnCellEntered;
 
-    [Header("Movement")]
+    public float moveSpeed => Rules.moveSpeed;
 
-    public float moveSpeed = 5f;
+    public float straightCost => Rules.straightCost;
+    public float diagonalCost => Rules.diagonalCost;
 
-    public float straightCost = 1f;
-    public float diagonalCost = 1.5f;
-
-    public bool allowCornerCutting = false;
-    public bool limitByDistance = true;
+    public bool allowCornerCutting => Rules.allowCornerCutting;
+    public bool limitByDistance => Rules.limitByDistance;
 
     private Vector3Int currentCell;
     private Vector3Int targetCell;
