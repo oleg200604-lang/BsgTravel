@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 049564f055d568f45808888a96d88271, type: 3}
+  m_Name: BattleRules
+  m_EditorClassIdentifier: Assembly-CSharp::BattleRulesScr
+  moveSpeed: 5
+  straightCost: 1
+  diagonalCost: 1.5
+  allowCornerCutting: 0
+  limitByDistance: 1
+  maxVisualRadius: 50
+  debugAttack: 0
+  cancelOnOwnerMove: 1
+  cancelOnOwnerAttack: 1
+  directionColor: {r: 0.2, g: 0.6, b: 1, a: 0.8}
+  selectedDirectionColor: {r: 1, g: 0.8, b: 0.1, a: 1}
+  previewColor: {r: 1, g: 0.75, b: 0.1, a: 0.65}
+  activeColor: {r: 1, g: 0.45, b: 0.1, a: 0.45}
+  blindColor: {r: 0.4, g: 0.4, b: 0.4, a: 0.2}
+  showBlindCells: 0
+  colorByAccuracy: 1
+  showActiveZone: 1
+  showEnemyZones: 0
+  debugReaction: 0
+  stunImmunityTurns: 2
+  criticalTurns: 3
+  overloadDamage: 1
+  robotOverloadMultiplier: 10

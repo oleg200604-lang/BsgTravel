@@ -7,35 +7,60 @@ public class ChapterMoveScr : MonoBehaviour
 {
     public PuppetScr puppet;
 
-    private Tilemap tilemap;
-    private Tilemap solidmap;
-    private Tilemap highlightmap;
-
-    private Tile[] tiles;
     private BattleManagerScr battle;
     private ChapterScr chaperScr;
 
     public TeamScr team;
 
+    // ==================================================
+    // GLOBAL RESOURCES
+    // ==================================================
+
+    private Tilemap tilemap =>
+        battle.tilemap;
+
+    private Tilemap solidmap =>
+        battle.solidmap;
+
+    private Tilemap highlightmap =>
+        battle.highlightmap;
+
+    private Tile[] tiles =>
+        battle.tiles;
+
+    // ==================================================
+    // GLOBAL RULES
+    // ==================================================
+
+    public float moveSpeed =>
+        battle.rules.moveSpeed;
+
+    public float straightCost =>
+        battle.rules.straightCost;
+
+    public float diagonalCost =>
+        battle.rules.diagonalCost;
+
+    public bool allowCornerCutting =>
+        battle.rules.allowCornerCutting;
+
+    public bool limitByDistance =>
+        battle.rules.limitByDistance;
+
+    // ==================================================
+    // CURRENT STATE
+    // ==================================================
+
     public bool isSelected { get; private set; }
 
     public bool IsMoving => isMoving;
+
     public Vector3Int CurrentCell => currentCell;
 
     public event Action<ChapterMoveScr> OnMoveFinished;
 
     public event Action<ChapterMoveScr, Vector3Int>
         OnCellEntered;
-
-    [Header("Movement")]
-
-    public float moveSpeed = 5f;
-
-    public float straightCost = 1f;
-    public float diagonalCost = 1.5f;
-
-    public bool allowCornerCutting = false;
-    public bool limitByDistance = true;
 
     private Vector3Int currentCell;
     private Vector3Int targetCell;
@@ -46,11 +71,15 @@ public class ChapterMoveScr : MonoBehaviour
 
     private int pathIndex;
 
+    // ==================================================
+    // PATH DATA
+    // ==================================================
+
     private readonly List<Vector3Int> path =
         new List<Vector3Int>();
 
-    private readonly List<Vector3Int> drawnCells =
-        new List<Vector3Int>();
+    private readonly HashSet<Vector3Int> drawnCells =
+        new HashSet<Vector3Int>();
 
     private readonly Dictionary<Vector3Int, float> costs =
         new Dictionary<Vector3Int, float>();
@@ -59,7 +88,16 @@ public class ChapterMoveScr : MonoBehaviour
         cameFrom =
             new Dictionary<Vector3Int, Vector3Int>();
 
-    private readonly Vector3Int[] directions =
+    private readonly List<Vector3Int> open =
+        new List<Vector3Int>();
+
+    private readonly HashSet<Vector3Int> closed =
+        new HashSet<Vector3Int>();
+
+    private readonly HashSet<Vector3Int> openCells =
+        new HashSet<Vector3Int>();
+
+    private static readonly Vector3Int[] directions =
     {
         new Vector3Int(1, 0, 0),
         new Vector3Int(-1, 0, 0),
@@ -76,16 +114,40 @@ public class ChapterMoveScr : MonoBehaviour
     // INITIALIZATION
     // ==================================================
 
-    public void Initialize(Tilemap tilemaps, Tilemap solidmaps, Tilemap highlightmaps, Tile[] tileset, BattleManagerScr manager)
+    public void Initialize(
+        Tilemap tilemaps,
+        Tilemap solidmaps,
+        Tilemap highlightmaps,
+        Tile[] tileset,
+        BattleManagerScr manager)
     {
-        tilemap = tilemaps;
-        solidmap = solidmaps;
-        highlightmap = highlightmaps;
+        Initialize(manager);
+    }
 
-        tiles = tileset;
+    public void Initialize(BattleManagerScr manager)
+    {
         battle = manager;
 
+        if (battle == null ||
+            battle.rules == null ||
+            battle.tilemap == null ||
+            battle.solidmap == null)
+        {
+            Debug.LogError(
+                $"Movement initialization failed: {name}",
+                this
+            );
+
+            return;
+        }
+
         chaperScr = GetComponent<ChapterScr>();
+
+        if (puppet == null)
+        {
+            puppet =
+                GetComponentInChildren<PuppetScr>(true);
+        }
 
         currentCell = tilemap.WorldToCell(
             transform.position
@@ -103,9 +165,19 @@ public class ChapterMoveScr : MonoBehaviour
         }
     }
 
+    private bool IsInitialized()
+    {
+        return battle != null &&
+               battle.rules != null &&
+               battle.tilemap != null &&
+               battle.solidmap != null &&
+               chaperScr != null;
+    }
+
     private void Update()
     {
-        MoveUpdate();
+        if (isMoving)
+            MoveUpdate();
     }
 
     // ==================================================
@@ -130,8 +202,8 @@ public class ChapterMoveScr : MonoBehaviour
 
     public void StartMove()
     {
-        if (isMoving ||
-            chaperScr == null ||
+        if (!IsInitialized() ||
+            isMoving ||
             !chaperScr.CanAct ||
             chaperScr.initiative <= 0)
             return;
@@ -221,18 +293,23 @@ public class ChapterMoveScr : MonoBehaviour
 
         ClearHighlights();
 
-        SetHighlight(targetCell, tiles[0]);
+        if (tiles != null && tiles.Length > 0)
+        {
+            SetHighlight(targetCell, tiles[0]);
+        }
 
         battle.CommandCancel();
 
         UpdatePuppetMovement();
     }
+
+    // ==================================================
+    // PUPPET
+    // ==================================================
+
     private void UpdatePuppetMovement()
     {
-        if (!puppet)
-            puppet = GetComponentInChildren<PuppetScr>(true);
-
-        if (!puppet)
+        if (puppet == null)
             return;
 
         if (!isMoving || pathIndex >= path.Count)
@@ -256,9 +333,15 @@ public class ChapterMoveScr : MonoBehaviour
 
         puppet.SetMoving(true);
     }
+
+    // ==================================================
+    // MOVEMENT UPDATE
+    // ==================================================
+
     private bool CanContinueMovement()
     {
-        return !battle.battleOver &&
+        return IsInitialized() &&
+               !battle.battleOver &&
                !chaperScr.IsDead &&
                !chaperScr.IsCritical &&
                !chaperScr.isStan;
@@ -333,6 +416,10 @@ public class ChapterMoveScr : MonoBehaviour
             FinishMovement();
     }
 
+    // ==================================================
+    // FINISH MOVEMENT
+    // ==================================================
+
     private void FinishMovement()
     {
         if (!isMoving)
@@ -359,6 +446,7 @@ public class ChapterMoveScr : MonoBehaviour
 
         ChapterReactionScr.RefreshAllZones(battle);
     }
+
     public void StopMovement()
     {
         bool wasMoving = isMoving;
@@ -374,7 +462,7 @@ public class ChapterMoveScr : MonoBehaviour
 
         path.Clear();
 
-        if (tilemap != null)
+        if (battle != null && tilemap != null)
         {
             transform.position =
                 tilemap.GetCellCenterWorld(currentCell);
@@ -384,7 +472,8 @@ public class ChapterMoveScr : MonoBehaviour
 
         if (wasMoving)
         {
-            if (!chaperScr.IsDead)
+            if (chaperScr != null &&
+                !chaperScr.IsDead)
             {
                 chaperScr.TickEffects(
                     EffectTime.onMove
@@ -394,7 +483,10 @@ public class ChapterMoveScr : MonoBehaviour
             OnMoveFinished?.Invoke(this);
         }
 
-        ChapterReactionScr.RefreshAllZones(battle);
+        if (battle != null)
+        {
+            ChapterReactionScr.RefreshAllZones(battle);
+        }
     }
 
     // ==================================================
@@ -460,16 +552,15 @@ public class ChapterMoveScr : MonoBehaviour
         costs.Clear();
         cameFrom.Clear();
 
-        List<Vector3Int> open =
-            new List<Vector3Int>();
-
-        HashSet<Vector3Int> closed =
-            new HashSet<Vector3Int>();
+        open.Clear();
+        closed.Clear();
+        openCells.Clear();
 
         costs[currentCell] = 0f;
         cameFrom[currentCell] = currentCell;
 
         open.Add(currentCell);
+        openCells.Add(currentCell);
 
         while (open.Count > 0)
         {
@@ -487,6 +578,7 @@ public class ChapterMoveScr : MonoBehaviour
             Vector3Int current = open[best];
 
             open.RemoveAt(best);
+            openCells.Remove(current);
 
             if (!closed.Add(current))
                 continue;
@@ -507,17 +599,26 @@ public class ChapterMoveScr : MonoBehaviour
                 if (newCost > maxCost + 0.001f)
                     continue;
 
-                if (!costs.ContainsKey(neighbor) ||
-                    newCost < costs[neighbor])
+                if (!costs.TryGetValue(
+                        neighbor,
+                        out float previousCost) ||
+                    newCost < previousCost)
                 {
                     costs[neighbor] = newCost;
                     cameFrom[neighbor] = current;
 
-                    open.Add(neighbor);
+                    if (openCells.Add(neighbor))
+                    {
+                        open.Add(neighbor);
+                    }
                 }
             }
         }
     }
+
+    // ==================================================
+    // PATH
+    // ==================================================
 
     private void BuildPath()
     {
@@ -529,7 +630,15 @@ public class ChapterMoveScr : MonoBehaviour
         {
             path.Add(step);
 
-            step = cameFrom[step];
+            if (!cameFrom.TryGetValue(
+                    step,
+                    out Vector3Int previous))
+            {
+                path.Clear();
+                return;
+            }
+
+            step = previous;
         }
 
         path.Reverse();
@@ -543,7 +652,9 @@ public class ChapterMoveScr : MonoBehaviour
         Vector3Int cell,
         Tile tile)
     {
-        if (highlightmap == null || tile == null)
+        if (battle == null ||
+            highlightmap == null ||
+            tile == null)
             return;
 
         highlightmap.SetTile(cell, tile);
@@ -563,7 +674,8 @@ public class ChapterMoveScr : MonoBehaviour
 
     private void ClearHighlights()
     {
-        if (highlightmap != null)
+        if (battle != null &&
+            highlightmap != null)
         {
             foreach (Vector3Int cell in drawnCells)
             {
@@ -578,7 +690,8 @@ public class ChapterMoveScr : MonoBehaviour
     {
         ClearHighlights();
 
-        if (!aiming ||
+        if (!IsInitialized() ||
+            !aiming ||
             tiles == null ||
             tiles.Length < 3)
             return;

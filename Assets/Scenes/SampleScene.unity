@@ -934,11 +934,7 @@ MonoBehaviour:
   isStan: 0
   evasion: 0
   effects: []
-  stunImmunityTurns: 2
   canEnterCritical: 0
-  criticalTurns: 3
-  overloadDamage: 1
-  robotOverloadMultiplier: 10
 --- !u!114 &256955911
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -953,11 +949,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMoveScr
   puppet: {fileID: 0}
   team: {fileID: 0}
-  moveSpeed: 4.5
-  straightCost: 1
-  diagonalCost: 1.5
-  allowCornerCutting: 0
-  limitByDistance: 1
 --- !u!4 &256955912
 Transform:
   m_ObjectHideFlags: 0
@@ -5973,6 +5964,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ce4b6803cbb33e1458d9f91150e9e8df, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleManagerScr
+  rules: {fileID: 11400000, guid: 3a28456ba7d8af74da1090e7cefd42cb, type: 2}
   tilemap: {fileID: 1687177484}
   solidmap: {fileID: 1300301381}
   highlightmap: {fileID: 584692000}
@@ -12107,11 +12099,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMoveScr
   puppet: {fileID: 754485734}
   team: {fileID: 1126353056}
-  moveSpeed: 4.5
-  straightCost: 1
-  diagonalCost: 1.5
-  allowCornerCutting: 0
-  limitByDistance: 1
 --- !u!50 &1789579374
 Rigidbody2D:
   serializedVersion: 5
@@ -12177,11 +12164,7 @@ MonoBehaviour:
   isStan: 0
   evasion: 0
   effects: []
-  stunImmunityTurns: 2
   canEnterCritical: 0
-  criticalTurns: 3
-  overloadDamage: 1
-  robotOverloadMultiplier: 10
 --- !u!114 &1789579376
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12221,18 +12204,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 53def4d291abd0d439b1c1d990e0a8f5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChapterReactionScr
-  directionColor: {r: 0.2, g: 0.6, b: 1, a: 0.8}
-  selectedDirectionColor: {r: 1, g: 0.8, b: 0.1, a: 1}
-  previewColor: {r: 1, g: 0.75, b: 0.1, a: 0.65}
-  activeColor: {r: 1, g: 0.45, b: 0.1, a: 0.45}
-  blindColor: {r: 0.4, g: 0.4, b: 0.4, a: 0.2}
-  showBlindCells: 0
-  colorByAccuracy: 1
-  showActiveZone: 1
-  showEnemyZones: 0
-  cancelOnOwnerMove: 1
-  cancelOnOwnerAttack: 1
-  debugReaction: 0
 --- !u!61 &1789579379
 BoxCollider2D:
   m_ObjectHideFlags: 0

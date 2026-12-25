@@ -15,6 +15,10 @@ public enum Command
 
 public class BattleManagerScr : MonoBehaviour
 {
+    [Header("Global Rules")]
+
+    public BattleRulesScr rules;
+
     [Header("Tilemaps")]
 
     public Tilemap tilemap;
@@ -66,14 +70,33 @@ public class BattleManagerScr : MonoBehaviour
 
     private MouseInput mouseInput;
 
+    private readonly HashSet<ChapterMoveScr> initializedChapters =
+        new HashSet<ChapterMoveScr>();
+
     // ==================================================
     // INITIALIZATION
     // ==================================================
 
     private void Awake()
     {
+        if (rules == null)
+        {
+            Debug.LogError(
+                "BattleRules is not assigned!",
+                this
+            );
+
+            enabled = false;
+            return;
+        }
+
         mouseInput = new MouseInput();
 
+        InitializeTeams();
+    }
+
+    private void InitializeTeams()
+    {
         for (int i = 0; i < teams.Count; i++)
         {
             TeamScr team = teams[i];
@@ -83,58 +106,134 @@ public class BattleManagerScr : MonoBehaviour
 
             foreach (ChapterMoveScr unit in team.chapter)
             {
-                if (unit == null)
-                    continue;
-
-                unit.team = team;
-
-                ChapterScr state =
-                    unit.GetComponent<ChapterScr>();
-
-                state.canEnterCritical =
-                    i == playerTeam;
-
-                state.OnDied += HandleChapterDeath;
-                state.OnCritical += HandleChapterCritical;
-
-                unit.Initialize(
-                    tilemap,
-                    solidmap,
-                    highlightmap,
-                    tiles,
-                    this
-                );
-
-                unit.GetComponent<ChapterAttackScr>()
-                    .Initialize(tilemap, this);
-
-                ChapterCyberneticScr cybernetic =
-                    unit.GetComponent<ChapterCyberneticScr>();
-
-                if (cybernetic != null)
-                    cybernetic.Initialize(tilemap, this);
-
-                ChapterReactionScr reaction =
-                    unit.GetComponent<ChapterReactionScr>();
-
-                if (reaction != null)
-                {
-                    reaction.Initialize(
-                        this,
-                        reactionmap,
-                        reactionDirectionTile,
-                        reactionZoneTile
-                    );
-                }
-
-                unit.OnMoveFinished +=
-                    HandleMoveFinished;
+                InitializeChapter(unit, i);
             }
         }
     }
 
+    public void InitializeChapter(
+        ChapterMoveScr unit,
+        int teamIndex)
+    {
+        if (unit == null ||
+            rules == null ||
+            teamIndex < 0 ||
+            teamIndex >= teams.Count)
+            return;
+
+        TeamScr team = teams[teamIndex];
+
+        if (team == null)
+            return;
+
+        if (initializedChapters.Contains(unit))
+            return;
+
+        ChapterScr state =
+            unit.GetComponent<ChapterScr>();
+
+        ChapterAttackScr attack =
+            unit.GetComponent<ChapterAttackScr>();
+
+        ChapterCyberneticScr cybernetic =
+            unit.GetComponent<ChapterCyberneticScr>();
+
+        ChapterReactionScr reaction =
+            unit.GetComponent<ChapterReactionScr>();
+
+        if (state == null || attack == null)
+        {
+            Debug.LogError(
+                $"Missing required components: {unit.name}",
+                unit
+            );
+
+            return;
+        }
+
+        // ==============================================
+        // TEAM
+        // ==============================================
+
+        unit.team = team;
+
+        state.canEnterCritical =
+            teamIndex == playerTeam;
+
+        // ==============================================
+        // GLOBAL RULES
+        // ==============================================
+
+        state.InitializeRules(rules);
+
+        // ==============================================
+        // EVENTS
+        // ==============================================
+
+        state.OnDied += HandleChapterDeath;
+        state.OnCritical += HandleChapterCritical;
+
+        unit.OnMoveFinished += HandleMoveFinished;
+
+        // ==============================================
+        // MOVEMENT
+        // ==============================================
+
+        unit.Initialize(
+            tilemap,
+            solidmap,
+            highlightmap,
+            tiles,
+            this
+        );
+
+        // ==============================================
+        // ATTACK
+        // ==============================================
+
+        attack.Initialize(
+            tilemap,
+            this
+        );
+
+        // ==============================================
+        // CYBERNETICS
+        // ==============================================
+
+        if (cybernetic != null)
+        {
+            cybernetic.Initialize(
+                tilemap,
+                this
+            );
+        }
+
+        // ==============================================
+        // REACTION
+        // ==============================================
+
+        if (reaction != null)
+        {
+            reaction.Initialize(
+                this,
+                reactionmap,
+                reactionDirectionTile,
+                reactionZoneTile
+            );
+        }
+
+        initializedChapters.Add(unit);
+    }
+
+    // ==================================================
+    // INPUT LIFECYCLE
+    // ==================================================
+
     private void OnEnable()
     {
+        if (mouseInput == null)
+            return;
+
         mouseInput.Enable();
 
         mouseInput.Mouse.MouseClick.performed +=
@@ -143,10 +242,41 @@ public class BattleManagerScr : MonoBehaviour
 
     private void OnDisable()
     {
+        if (mouseInput == null)
+            return;
+
         mouseInput.Mouse.MouseClick.performed -=
             OnClick;
 
         mouseInput.Disable();
+    }
+
+    private void OnDestroy()
+    {
+        foreach (ChapterMoveScr unit in initializedChapters)
+        {
+            if (unit == null)
+                continue;
+
+            unit.OnMoveFinished -= HandleMoveFinished;
+
+            ChapterScr state =
+                unit.GetComponent<ChapterScr>();
+
+            if (state != null)
+            {
+                state.OnDied -= HandleChapterDeath;
+                state.OnCritical -= HandleChapterCritical;
+            }
+        }
+
+        initializedChapters.Clear();
+
+        if (mouseInput != null)
+        {
+            mouseInput.Dispose();
+            mouseInput = null;
+        }
     }
 
     // ==================================================
@@ -369,7 +499,6 @@ public class BattleManagerScr : MonoBehaviour
     {
         selectedCyberneticIndex = index;
 
-        // Allow switching between cybernetic items.
         if (currentCommand == Command.Abilities)
             currentCommand = Command.None;
 
@@ -580,8 +709,6 @@ public class BattleManagerScr : MonoBehaviour
         if (reaction != null)
             reaction.CancelReaction();
 
-        // Keep team lists stable during turn iteration.
-        // Dead units are excluded from occupancy.
         unit.gameObject.SetActive(false);
 
         CheckBattleResult();

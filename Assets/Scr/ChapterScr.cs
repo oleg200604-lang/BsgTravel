@@ -5,43 +5,31 @@ using UnityEngine;
 public class ChapterScr : MonoBehaviour
 {
     // ==================================================
+    // GLOBAL RULES
+    // ==================================================
+
+    private BattleRulesScr rules;
+
+    public BattleRulesScr Rules => rules;
+
+    public int stunImmunityTurns =>
+        rules.stunImmunityTurns;
+
+    public int criticalTurns =>
+        rules.criticalTurns;
+
+    public float overloadDamage =>
+        rules.overloadDamage;
+
+    public float robotOverloadMultiplier =>
+        rules.robotOverloadMultiplier;
+
+    // ==================================================
     // CHARACTER DATA
     // ==================================================
-    public int GetWeaponDamage(WeaponData activeWeapon)
-    {
-        if (activeWeapon == null)
-            return 0;
-
-        float damage = activeWeapon.damage;
-
-        if (!activeWeapon.CanBoost)
-            return Mathf.Max(
-                0,
-                Mathf.RoundToInt(damage)
-            );
-
-        int stacks = Mathf.Min(
-            GetEffectStacks(EffectType.boost),
-            activeWeapon.GetBoostLimit()
-        );
-
-        float bonus = activeWeapon.boost.useEffectPower
-            ? GetEffectPower(EffectType.boost)
-            : stacks * activeWeapon.boost.damagePerStack;
-
-        damage += bonus;
-
-        damage *= 1f +
-            stacks *
-            activeWeapon.boost.damageMultiplierPerStack;
-
-        return Mathf.Max(
-            0,
-            Mathf.RoundToInt(damage)
-        );
-    }
 
     [Header("Character")]
+
     public State state = new State();
     public State stateBonus = new State();
 
@@ -49,6 +37,7 @@ public class ChapterScr : MonoBehaviour
     public Cybernetics cybernetics = new Cybernetics();
 
     [Header("Current state")]
+
     public int health;
     public int initiative;
 
@@ -56,23 +45,12 @@ public class ChapterScr : MonoBehaviour
     public float evasion;
 
     [Header("Effects")]
+
     public List<Effect> effects = new List<Effect>();
 
-    [Min(1)]
-    public int stunImmunityTurns = 2;
-
     [Header("Critical condition")]
+
     public bool canEnterCritical;
-
-    [Min(1)]
-    public int criticalTurns = 3;
-
-    [Header("Overload")]
-    [Min(0f)]
-    public float overloadDamage = 1f;
-
-    [Min(1f)]
-    public float robotOverloadMultiplier = 10f;
 
     // ==================================================
     // RUNTIME STATE
@@ -106,10 +84,16 @@ public class ChapterScr : MonoBehaviour
         initiative > 0;
 
     public int MaxHealth =>
-        Mathf.Max(1, state.health + stateBonus.health);
+        Mathf.Max(
+            1,
+            state.health + stateBonus.health
+        );
 
     public int MaxInitiative =>
-        Mathf.Max(0, state.initiative + stateBonus.initiative);
+        Mathf.Max(
+            0,
+            state.initiative + stateBonus.initiative
+        );
 
     public int MinimumHeating =>
         Mathf.Max(
@@ -147,10 +131,122 @@ public class ChapterScr : MonoBehaviour
     // INITIALIZATION
     // ==================================================
 
+    public void InitializeRules(BattleRulesScr battleRules)
+    {
+        if (battleRules == null)
+        {
+            Debug.LogError(
+                $"BattleRules is missing: {name}",
+                this
+            );
+
+            return;
+        }
+
+        rules = battleRules;
+    }
+
     private void Start()
     {
         InitializeCharacter();
     }
+
+    public void InitializeCharacter()
+    {
+        if (initialized)
+            return;
+
+        if (rules == null)
+        {
+            Debug.LogError(
+                $"Character has no BattleRules: {name}",
+                this
+            );
+
+            return;
+        }
+
+        initialized = true;
+
+        if (state == null)
+            state = new State();
+
+        if (stateBonus == null)
+            stateBonus = new State();
+
+        if (effects == null)
+            effects = new List<Effect>();
+
+        if (cybernetics == null)
+            cybernetics = new Cybernetics();
+
+        cybernetics.SystemCyberneyic();
+
+        ApplyEffect();
+
+        health = MaxHealth;
+        initiative = MaxInitiative;
+
+        // Apply effects configured in Inspector.
+
+        List<Effect> initialEffects =
+            new List<Effect>(effects);
+
+        effects.Clear();
+
+        foreach (Effect effect in initialEffects)
+        {
+            AddEffect(effect);
+        }
+
+        ApplyEffect();
+
+        OnStateChanged?.Invoke();
+    }
+
+    // ==================================================
+    // WEAPON DAMAGE
+    // ==================================================
+
+    public int GetWeaponDamage(WeaponData activeWeapon)
+    {
+        if (activeWeapon == null)
+            return 0;
+
+        float damage = activeWeapon.damage;
+
+        if (!activeWeapon.CanBoost)
+        {
+            return Mathf.Max(
+                0,
+                Mathf.RoundToInt(damage)
+            );
+        }
+
+        int stacks = Mathf.Min(
+            GetEffectStacks(EffectType.boost),
+            activeWeapon.GetBoostLimit()
+        );
+
+        float bonus = activeWeapon.boost.useEffectPower
+            ? GetEffectPower(EffectType.boost)
+            : stacks * activeWeapon.boost.damagePerStack;
+
+        damage += bonus;
+
+        damage *= 1f +
+            stacks *
+            activeWeapon.boost.damageMultiplierPerStack;
+
+        return Mathf.Max(
+            0,
+            Mathf.RoundToInt(damage)
+        );
+    }
+
+    // ==================================================
+    // BOOST
+    // ==================================================
 
     public void ConsumeBoost(WeaponData activeWeapon)
     {
@@ -191,41 +287,6 @@ public class ChapterScr : MonoBehaviour
 
         OnStateChanged?.Invoke();
     }
-    public void InitializeCharacter()
-    {
-        if (initialized)
-            return;
-
-        initialized = true;
-
-        if (effects == null)
-            effects = new List<Effect>();
-
-        if (cybernetics == null)
-            cybernetics = new Cybernetics();
-
-        cybernetics.SystemCyberneyic();
-
-        ApplyEffect();
-
-        health = MaxHealth;
-        initiative = MaxInitiative;
-
-        // Apply effects configured in Inspector.
-        List<Effect> initialEffects =
-            new List<Effect>(effects);
-
-        effects.Clear();
-
-        foreach (Effect effect in initialEffects)
-        {
-            AddEffect(effect);
-        }
-
-        ApplyEffect();
-
-        OnStateChanged?.Invoke();
-    }
 
     // ==================================================
     // TURN
@@ -238,8 +299,12 @@ public class ChapterScr : MonoBehaviour
 
         InitializeCharacter();
 
-        // Stun must block this turn even if
+        if (!initialized)
+            return;
+
+        // Stun blocks the current turn even if
         // its timer expires during this event.
+
         bool skipTurn = isStan || IsCritical;
 
         initiative = skipTurn
@@ -247,6 +312,7 @@ public class ChapterScr : MonoBehaviour
             : MaxInitiative;
 
         // Overload damage before cooling.
+
         ResolveOverload();
 
         if (IsDead)
@@ -276,7 +342,10 @@ public class ChapterScr : MonoBehaviour
         if (IsDead || damage <= 0)
             return;
 
-        health = Mathf.Max(0, health - damage);
+        health = Mathf.Max(
+            0,
+            health - damage
+        );
 
         TickEffects(EffectTime.onDamage);
 
@@ -367,9 +436,6 @@ public class ChapterScr : MonoBehaviour
         OnDied?.Invoke(this);
 
         OnStateChanged?.Invoke();
-
-        // BattleManager will handle team removal,
-        // deselection and victory conditions.
     }
 
     // ==================================================
@@ -385,6 +451,7 @@ public class ChapterScr : MonoBehaviour
             return;
 
         // Adrenalin can exceed base initiative.
+
         initiative += amount;
 
         OnStateChanged?.Invoke();
@@ -425,6 +492,9 @@ public class ChapterScr : MonoBehaviour
 
     public float GetEffectPower(EffectType type)
     {
+        if (effects == null)
+            return 0f;
+
         float power = 0f;
 
         foreach (Effect effect in effects)
@@ -441,6 +511,9 @@ public class ChapterScr : MonoBehaviour
 
     public float GetMaxEffectPower(EffectType type)
     {
+        if (effects == null)
+            return 0f;
+
         float power = 0f;
 
         foreach (Effect effect in effects)
@@ -460,6 +533,9 @@ public class ChapterScr : MonoBehaviour
 
     public int GetEffectStacks(EffectType type)
     {
+        if (effects == null)
+            return 0;
+
         int count = 0;
 
         foreach (Effect effect in effects)
@@ -478,7 +554,7 @@ public class ChapterScr : MonoBehaviour
     // EFFECT VALIDATION
     // ==================================================
 
-    private bool IsStackable(EffectType type)
+    private static bool IsStackable(EffectType type)
     {
         switch (type)
         {
@@ -488,9 +564,11 @@ public class ChapterScr : MonoBehaviour
             case EffectType.boost:
             case EffectType.heal:
             case EffectType.load:
+
                 return true;
 
             default:
+
                 return false;
         }
     }
@@ -518,6 +596,7 @@ public class ChapterScr : MonoBehaviour
             return false;
 
         // Prevent duplicates from the same aura.
+
         if (effect.sourceId != 0)
         {
             foreach (Effect current in effects)
@@ -559,6 +638,7 @@ public class ChapterScr : MonoBehaviour
         if (effect.IsInstant)
         {
             // Instant effects are not stored.
+
             OnEffectAdded(effect);
 
             OnEffectApplied?.Invoke(effect);
@@ -574,7 +654,6 @@ public class ChapterScr : MonoBehaviour
 
         if (effect.effectType == EffectType.stunImmunity)
         {
-            // Immunity can cleanse an existing stun.
             RemoveEffects(EffectType.stun);
         }
 
@@ -597,12 +676,19 @@ public class ChapterScr : MonoBehaviour
 
     public void ApplyEffect()
     {
-        stateBonus = new State();
+        if (stateBonus == null)
+            stateBonus = new State();
+
+        // Reuse the existing State object.
+
+        stateBonus.Clear();
 
         cybernetics.PassiveSystemCyberneyic(stateBonus);
 
         evasion = 0f;
         isStan = false;
+
+        bool hasStunImmunity = false;
 
         foreach (Effect effect in effects)
         {
@@ -636,15 +722,19 @@ public class ChapterScr : MonoBehaviour
                     isStan = true;
 
                     break;
+
+                case EffectType.stunImmunity:
+
+                    hasStunImmunity = true;
+
+                    break;
             }
         }
 
-        if (HasEffect(EffectType.stunImmunity))
+        if (hasStunImmunity)
             isStan = false;
 
         evasion = Mathf.Max(0f, evasion);
-
-        // No healing, damage or effect timers here.
     }
 
     // ==================================================
@@ -700,9 +790,6 @@ public class ChapterScr : MonoBehaviour
                 );
 
                 break;
-
-                // Other event-based effects
-                // will be connected here later.
         }
     }
 
@@ -744,6 +831,7 @@ public class ChapterScr : MonoBehaviour
             return;
 
         // Prevent recursive event loops.
+
         if (!processingEvents.Add(effectTime))
             return;
 
@@ -775,7 +863,6 @@ public class ChapterScr : MonoBehaviour
                     expired.Add(effect);
             }
 
-            // Remove first, then execute expiration.
             foreach (Effect effect in expired)
             {
                 if (!effects.Remove(effect))
@@ -940,7 +1027,9 @@ public class ChapterScr : MonoBehaviour
         if (amount <= 0)
         {
             if (HasEffect(EffectType.overload))
+            {
                 RemoveEffects(EffectType.overload);
+            }
 
             return;
         }
@@ -988,6 +1077,10 @@ public class ChapterScr : MonoBehaviour
     }
 }
 
+// ======================================================
+// CHARACTER STATISTICS
+// ======================================================
+
 [Serializable]
 public class State
 {
@@ -996,4 +1089,13 @@ public class State
     public float precision;
     public int initiative;
     public int level;
+
+    public void Clear()
+    {
+        speed = 0f;
+        health = 0;
+        precision = 0f;
+        initiative = 0;
+        level = 0;
+    }
 }

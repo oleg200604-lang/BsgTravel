@@ -1032,7 +1032,6 @@ public class ChapterAttackScr : MonoBehaviour
         target.z = 0;
 
         RefreshOccupiedCells();
-
         RefreshProvocateurs(activeWeapon);
 
         if (occupiedCells.ContainsKey(target) &&
@@ -1047,8 +1046,6 @@ public class ChapterAttackScr : MonoBehaviour
             : 0f;
     }
 
-    // Allows AI and other systems to evaluate a weapon
-    // without entering aiming mode.
     public float GetHitChance(
         Vector3Int target,
         WeaponData weapon)
@@ -1059,7 +1056,6 @@ public class ChapterAttackScr : MonoBehaviour
         target.z = 0;
 
         RefreshOccupiedCells();
-
         RefreshProvocateurs(weapon);
 
         if (occupiedCells.ContainsKey(target))
@@ -1089,7 +1085,6 @@ public class ChapterAttackScr : MonoBehaviour
         target.z = 0;
 
         RefreshOccupiedCells();
-
         RefreshProvocateurs(activeWeapon);
 
         if (!IsValidTarget(target))
@@ -1128,7 +1123,94 @@ public class ChapterAttackScr : MonoBehaviour
     }
 
     // ==================================================
-    // FIRE
+    // REACTION EVALUATION
+    // ==================================================
+
+    private bool CanEvaluateReaction(WeaponData weapon)
+    {
+        return IsInitialized() &&
+               weapon != null &&
+               weapon.reaction != null &&
+               weapon.reaction.enabled &&
+               !chapterScr.IsDead &&
+               !chapterScr.IsCritical &&
+               !chapterScr.isStan &&
+               !battle.battleOver;
+    }
+
+    public bool PrepareReactionEvaluation(
+        WeaponData weapon)
+    {
+        if (!CanEvaluateReaction(weapon))
+            return false;
+
+        RefreshOccupiedCells();
+        RefreshProvocateurs(weapon);
+
+        return true;
+    }
+
+    public float EvaluateReactionCell(
+        Vector3Int target,
+        WeaponData weapon)
+    {
+        if (!CanEvaluateReaction(weapon))
+            return 0f;
+
+        target.z = 0;
+
+        if (availableProvocateurs.Count > 0 &&
+            !availableProvocateurs.Contains(target))
+            return 0f;
+
+        ShotResult result =
+            TraceShot(target, weapon);
+
+        return result != null
+            ? ModifyReactionChance(
+                result.targetChance,
+                weapon
+            )
+            : 0f;
+    }
+
+    public float GetReactionHitChance(
+        Vector3Int target,
+        WeaponData weapon)
+    {
+        if (!PrepareReactionEvaluation(weapon))
+            return 0f;
+
+        return EvaluateReactionCell(
+            target,
+            weapon
+        );
+    }
+
+    private float ModifyReactionChance(
+        float chance,
+        WeaponData weapon)
+    {
+        chance *= Mathf.Max(
+            0f,
+            weapon.reaction.accuracyMultiplier
+        );
+
+        if (weapon.IsElectromagnetic &&
+            weapon.electromagnetic.guaranteedHit)
+        {
+            chance = Mathf.Max(1f, chance);
+        }
+
+        return Mathf.Clamp(
+            chance,
+            0f,
+            CanCritical(weapon) ? 2f : 1f
+        );
+    }
+
+    // ==================================================
+    // NORMAL ATTACK
     // ==================================================
 
     private void Fire(
@@ -1154,9 +1236,16 @@ public class ChapterAttackScr : MonoBehaviour
         {
             if (!chapterScr.SpendInitiative(actionCost))
                 return;
-            ChapterReactionScr.NotifyAttackStarted(battle, moveScr);
 
-            if (chapterScr.IsDead || chapterScr.IsCritical ||  chapterScr.isStan || battle.battleOver)
+            ChapterReactionScr.NotifyAttackStarted(
+                battle,
+                moveScr
+            );
+
+            if (chapterScr.IsDead ||
+                chapterScr.IsCritical ||
+                chapterScr.isStan ||
+                battle.battleOver)
             {
                 FinishAttack();
                 return;
@@ -1172,7 +1261,7 @@ public class ChapterAttackScr : MonoBehaviour
                 FinishAttack();
                 return;
             }
-            // One event per attack, not per projectile.
+
             OnFired?.Invoke();
 
             int attacks = Mathf.Max(
@@ -1188,7 +1277,6 @@ public class ChapterAttackScr : MonoBehaviour
                     battle.battleOver)
                     break;
 
-                // Recalculate the trajectory after each shot.
                 if (i > 0)
                 {
                     RefreshOccupiedCells();
@@ -1225,76 +1313,17 @@ public class ChapterAttackScr : MonoBehaviour
         }
     }
 
-    public float GetReactionHitChance(
-    Vector3Int target,
-    WeaponData weapon)
+    // ==================================================
+    // REACTION ATTACK
+    // ==================================================
+
+    public bool TryReactionAttack(
+        Vector3Int target,
+        WeaponData weapon)
     {
-        if (!IsInitialized() ||
-            weapon == null ||
-            weapon.reaction == null ||
-            !weapon.reaction.enabled ||
-            chapterScr.IsDead ||
-            chapterScr.IsCritical ||
-            chapterScr.isStan ||
-            battle.battleOver)
-            return 0f;
-
-        target.z = 0;
-
-        RefreshOccupiedCells();
-        RefreshProvocateurs(weapon);
-
-        if (availableProvocateurs.Count > 0 &&
-            !availableProvocateurs.Contains(target))
-            return 0f;
-
-        ShotResult result = TraceShot(
-            target,
-            weapon
-        );
-
-        if (result == null)
-            return 0f;
-
-        return ModifyReactionChance(
-            result.targetChance,
-            weapon
-        );
-    }
-
-    private float ModifyReactionChance(
-    float chance,
-    WeaponData weapon)
-    {
-        chance *= Mathf.Max(
-            0f,
-            weapon.reaction.accuracyMultiplier
-        );
-
-        if (weapon.IsElectromagnetic &&
-            weapon.electromagnetic.guaranteedHit)
-        {
-            chance = Mathf.Max(1f, chance);
-        }
-
-        return Mathf.Clamp(
-            chance,
-            0f,
-            CanCritical(weapon) ? 2f : 1f
-        );
-    }
-
-    public bool TryReactionAttack(  Vector3Int target,  WeaponData weapon)
-    {
-        if (!IsInitialized() ||
-            weapon == null ||
-            !weapon.reaction.enabled ||
+        if (!CanEvaluateReaction(weapon) ||
             isFiring ||
-            battle.battleOver ||
-            moveScr.IsMoving ||
-            chapterScr.IsDead ||
-            chapterScr.IsCritical ||
-            chapterScr.isStan)
+            moveScr.IsMoving)
             return false;
 
         target.z = 0;
@@ -1309,7 +1338,8 @@ public class ChapterAttackScr : MonoBehaviour
             !availableProvocateurs.Contains(target))
             return false;
 
-        ShotResult result = TraceShot(target, weapon);
+        ShotResult result =
+            TraceShot(target, weapon);
 
         if (result == null ||
             ModifyReactionChance(
@@ -1399,6 +1429,10 @@ public class ChapterAttackScr : MonoBehaviour
             isFiring = false;
         }
     }
+
+    // ==================================================
+    // SHARED SHOT EXECUTION
+    // ==================================================
 
     private void ExecuteShot(
         ShotResult result,
@@ -1581,7 +1615,6 @@ public class ChapterAttackScr : MonoBehaviour
         if (amount <= 0)
             return;
 
-        // Forced heating ignores the target's heat limit.
         target.AddHeating(amount, true);
 
         if (debugAttack)
@@ -1647,7 +1680,7 @@ public class ChapterAttackScr : MonoBehaviour
     // VISUALIZATION
     // ==================================================
 
-    private Color GetChanceColor(float chance)
+    public static Color GetChanceColor(float chance)
     {
         return Color.HSVToRGB(
             Mathf.Clamp(chance, 0f, 2f) / 3f,
@@ -1661,7 +1694,8 @@ public class ChapterAttackScr : MonoBehaviour
         Tile tile,
         Color color)
     {
-        if (tile == null ||
+        if (battle == null ||
+            tile == null ||
             battle.highlightmap == null)
             return;
 
@@ -1756,9 +1790,6 @@ public class ChapterAttackScr : MonoBehaviour
             return;
 
         RefreshOccupiedCells();
-
-        // Calculate provocation once per redraw,
-        // not once for every highlighted cell.
         RefreshProvocateurs(activeWeapon);
 
         Vector3Int origin = moveScr.CurrentCell;
@@ -1791,6 +1822,7 @@ public class ChapterAttackScr : MonoBehaviour
         }
 
         // Highlight distant units outside visual radius.
+
         foreach (var pair in occupiedCells)
         {
             Vector3Int offset =

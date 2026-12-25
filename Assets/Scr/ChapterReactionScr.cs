@@ -9,54 +9,69 @@ using UnityEngine.Tilemaps;
 public class ChapterReactionScr : MonoBehaviour
 {
     // ==================================================
-    // VISUAL SETTINGS
+    // GLOBAL RULES
     // ==================================================
-    private static int nextReactionSourceId = 0;
-    private int reactionSourceId;
-    [Header("Visualization")]
 
-    public Color directionColor =
-        new Color(0.2f, 0.6f, 1f, 0.8f);
+    public Color directionColor =>
+        battle.rules.directionColor;
 
-    public Color selectedDirectionColor =
-        new Color(1f, 0.8f, 0.1f, 1f);
+    public Color selectedDirectionColor =>
+        battle.rules.selectedDirectionColor;
 
-    public Color previewColor =
-        new Color(1f, 0.75f, 0.1f, 0.65f);
+    public Color previewColor =>
+        battle.rules.previewColor;
 
-    public Color activeColor =
-        new Color(1f, 0.45f, 0.1f, 0.45f);
+    public Color activeColor =>
+        battle.rules.activeColor;
 
-    public Color blindColor =
-        new Color(0.4f, 0.4f, 0.4f, 0.2f);
+    public Color blindColor =>
+        battle.rules.blindColor;
 
-    public bool showBlindCells = false;
-    public bool colorByAccuracy = true;
-    public bool showActiveZone = true;
-    public bool showEnemyZones = false;
+    public bool showBlindCells =>
+        battle.rules.showBlindCells;
 
-    [Header("Behaviour")]
+    public bool colorByAccuracy =>
+        battle.rules.colorByAccuracy;
 
-    public bool cancelOnOwnerMove = true;
-    public bool cancelOnOwnerAttack = true;
-    public bool debugReaction = false;
+    public bool showActiveZone =>
+        battle.rules.showActiveZone;
+
+    public bool showEnemyZones =>
+        battle.rules.showEnemyZones;
+
+    public bool cancelOnOwnerMove =>
+        battle.rules.cancelOnOwnerMove;
+
+    public bool cancelOnOwnerAttack =>
+        battle.rules.cancelOnOwnerAttack;
+
+    public bool debugReaction =>
+        battle.rules.debugReaction;
 
     // ==================================================
-    // REFERENCES
+    // GLOBAL RESOURCES
     // ==================================================
+
+    private Tilemap reactionMap =>
+        battle.reactionmap;
+
+    private Tile directionTile =>
+        battle.reactionDirectionTile;
+
+    private Tile zoneTile =>
+        battle.reactionZoneTile;
 
     private BattleManagerScr battle;
     private ChapterScr chapter;
     private ChapterMoveScr movement;
     private ChapterAttackScr attack;
 
-    private Tilemap reactionMap;
-    private Tile directionTile;
-    private Tile zoneTile;
-
     // ==================================================
     // STATE
     // ==================================================
+
+    private static int nextReactionSourceId;
+    private int reactionSourceId;
 
     private WeaponData activeWeapon;
     private Effect reactionEffect;
@@ -88,40 +103,7 @@ public class ChapterReactionScr : MonoBehaviour
     // ==================================================
     // DIRECTIONS
     // ==================================================
-    public bool TryGetPuppetAim(out Vector2 worldTarget)
-    {
-        worldTarget = Vector2.zero;
 
-        if (!IsOperational())
-            return false;
-
-        if (movement.IsMoving)
-            return false;
-
-        if (!active && !(aiming && hasPreview))
-            return false;
-
-        if (directionIndex < 0 ||
-            directionIndex >= Directions.Length)
-            return false;
-
-        Vector3Int direction = Directions[directionIndex];
-
-        Vector3 origin = battle.tilemap.GetCellCenterWorld(
-            movement.CurrentCell
-        );
-
-        Vector3 destination = battle.tilemap.GetCellCenterWorld(
-            movement.CurrentCell + direction
-        );
-
-        Vector2 worldDirection = destination - origin;
-
-        worldTarget = (Vector2)origin +
-                      worldDirection.normalized * 20f;
-
-        return true;
-    }
     private static readonly Vector3Int[] Directions =
     {
         new Vector3Int(0, 1, 0),
@@ -142,10 +124,12 @@ public class ChapterReactionScr : MonoBehaviour
         instances = new List<ChapterReactionScr>();
 
     private static readonly Dictionary<
-        Tilemap, HashSet<Vector3Int>>
-        drawnMaps =
-            new Dictionary<
-                Tilemap, HashSet<Vector3Int>>();
+        Tilemap, VisualCache> drawnMaps =
+            new Dictionary<Tilemap, VisualCache>();
+
+    private readonly Dictionary<Vector3Int, float>
+        zoneBuffer =
+            new Dictionary<Vector3Int, float>();
 
     private struct VisualCell
     {
@@ -164,6 +148,18 @@ public class ChapterReactionScr : MonoBehaviour
         }
     }
 
+    private class VisualCache
+    {
+        public Dictionary<Vector3Int, VisualCell> drawn =
+            new Dictionary<Vector3Int, VisualCell>();
+
+        public Dictionary<Vector3Int, VisualCell> buffer =
+            new Dictionary<Vector3Int, VisualCell>();
+
+        public bool refreshing;
+        public bool pending;
+    }
+
     // ==================================================
     // INITIALIZATION
     // ==================================================
@@ -174,20 +170,46 @@ public class ChapterReactionScr : MonoBehaviour
         Tile direction,
         Tile zone)
     {
+        Initialize(manager);
+    }
+
+    public void Initialize(BattleManagerScr manager)
+    {
         Unsubscribe();
+
+        battle = manager;
+
+        if (battle == null || battle.rules == null)
+        {
+            Debug.LogError(
+                $"Reaction initialization failed: {name}",
+                this
+            );
+
+            return;
+        }
+
         if (reactionSourceId == 0)
         {
             reactionSourceId = ++nextReactionSourceId;
         }
-        battle = manager;
-
-        reactionMap = visualizationMap;
-        directionTile = direction;
-        zoneTile = zone;
 
         chapter = GetComponent<ChapterScr>();
         movement = GetComponent<ChapterMoveScr>();
         attack = GetComponent<ChapterAttackScr>();
+
+        if (isActiveAndEnabled)
+        {
+            Register();
+        }
+    }
+
+    private void Register()
+    {
+        if (chapter == null || attack == null)
+            return;
+
+        Unsubscribe();
 
         if (!instances.Contains(this))
             instances.Add(this);
@@ -207,16 +229,28 @@ public class ChapterReactionScr : MonoBehaviour
         }
 
         if (attack != null)
+        {
             attack.OnFired -= HandleOwnerAttack;
+        }
+    }
+
+    private void OnEnable()
+    {
+        if (battle != null)
+        {
+            Register();
+
+            RefreshAllZones(battle);
+        }
     }
 
     private void OnDisable()
     {
-        CancelReaction();
-
         instances.Remove(this);
 
         Unsubscribe();
+
+        CancelReaction();
 
         RefreshAllZones(battle);
     }
@@ -228,6 +262,7 @@ public class ChapterReactionScr : MonoBehaviour
     private bool IsOperational()
     {
         return battle != null &&
+               battle.rules != null &&
                !battle.battleOver &&
                chapter != null &&
                movement != null &&
@@ -235,7 +270,7 @@ public class ChapterReactionScr : MonoBehaviour
                !chapter.IsDead &&
                !chapter.IsCritical &&
                !chapter.isStan &&
-               gameObject.activeInHierarchy;
+               isActiveAndEnabled;
     }
 
     public bool CanActivate(WeaponData weapon)
@@ -254,7 +289,52 @@ public class ChapterReactionScr : MonoBehaviour
             return false;
 
         return chapter.initiative >=
-               Mathf.Max(1, weapon.reaction.actionCost);
+               Mathf.Max(
+                   1,
+                   weapon.reaction.actionCost
+               );
+    }
+
+    // ==================================================
+    // PUPPET
+    // ==================================================
+
+    public bool TryGetPuppetAim(out Vector2 worldTarget)
+    {
+        worldTarget = Vector2.zero;
+
+        if (!IsOperational() ||
+            movement.IsMoving)
+            return false;
+
+        if (!active && !(aiming && hasPreview))
+            return false;
+
+        if (directionIndex < 0 ||
+            directionIndex >= Directions.Length)
+            return false;
+
+        Vector3Int direction =
+            Directions[directionIndex];
+
+        Vector3 origin =
+            battle.tilemap.GetCellCenterWorld(
+                movement.CurrentCell
+            );
+
+        Vector3 destination =
+            battle.tilemap.GetCellCenterWorld(
+                movement.CurrentCell + direction
+            );
+
+        Vector2 worldDirection =
+            destination - origin;
+
+        worldTarget =
+            (Vector2)origin +
+            worldDirection.normalized * 20f;
+
+        return true;
     }
 
     // ==================================================
@@ -263,11 +343,13 @@ public class ChapterReactionScr : MonoBehaviour
 
     public void StartReaction(WeaponData weapon = null)
     {
-        if (chapter == null)
+        if (chapter == null || battle == null)
             return;
 
         WeaponData selectedWeapon =
-            weapon != null ? weapon : chapter.weapon;
+            weapon != null
+                ? weapon
+                : chapter.weapon;
 
         CancelAiming();
 
@@ -309,6 +391,7 @@ public class ChapterReactionScr : MonoBehaviour
             directionIndex == index)
         {
             ConfirmReaction();
+
             return;
         }
 
@@ -346,7 +429,9 @@ public class ChapterReactionScr : MonoBehaviour
             !CanActivate(activeWeapon))
             return;
 
-        if (GetZoneCells().Count == 0)
+        FillZoneCells(zoneBuffer);
+
+        if (zoneBuffer.Count == 0)
             return;
 
         WeaponData weapon = activeWeapon;
@@ -370,14 +455,16 @@ public class ChapterReactionScr : MonoBehaviour
         if (!chapter.TryAddEffect(effect))
             return;
 
-        // Find the actual runtime effect.
         reactionEffect = null;
 
         foreach (Effect item in chapter.effects)
         {
-            if (item != null && item.effectType == EffectType.reaction && item.sourceId == reactionSourceId) 
+            if (item != null &&
+                item.effectType == EffectType.reaction &&
+                item.sourceId == reactionSourceId)
             {
                 reactionEffect = item;
+
                 break;
             }
         }
@@ -393,6 +480,7 @@ public class ChapterReactionScr : MonoBehaviour
         if (!chapter.SpendInitiative(cost))
         {
             CancelReaction();
+
             return;
         }
 
@@ -414,9 +502,31 @@ public class ChapterReactionScr : MonoBehaviour
     // SECTOR GEOMETRY
     // ==================================================
 
+    private float GetSectorRadius()
+    {
+        if (activeWeapon == null ||
+            activeWeapon.reaction == null)
+            return 0f;
+
+        float radius =
+            activeWeapon.reaction.range;
+
+        if (activeWeapon.maximumRange > 0f)
+        {
+            radius = Mathf.Min(
+                radius,
+                activeWeapon.maximumRange
+            );
+        }
+
+        return radius;
+    }
+
     public bool IsInsideSector(Vector3Int cell)
     {
         if (activeWeapon == null ||
+            activeWeapon.reaction == null ||
+            movement == null ||
             directionIndex < 0 ||
             directionIndex >= Directions.Length)
             return false;
@@ -430,15 +540,7 @@ public class ChapterReactionScr : MonoBehaviour
         if (offset.sqrMagnitude <= 0f)
             return false;
 
-        float radius = activeWeapon.reaction.range;
-
-        if (activeWeapon.maximumRange > 0f)
-        {
-            radius = Mathf.Min(
-                radius,
-                activeWeapon.maximumRange
-            );
-        }
+        float radius = GetSectorRadius();
 
         if (offset.sqrMagnitude > radius * radius)
             return false;
@@ -461,31 +563,42 @@ public class ChapterReactionScr : MonoBehaviour
             + 0.001f;
     }
 
+    // ==================================================
+    // ZONE EVALUATION
+    // ==================================================
+
     public Dictionary<Vector3Int, float> GetZoneCells()
     {
         Dictionary<Vector3Int, float> result =
             new Dictionary<Vector3Int, float>();
 
+        FillZoneCells(result);
+
+        return result;
+    }
+
+    private void FillZoneCells(
+        Dictionary<Vector3Int, float> result)
+    {
+        result.Clear();
+
         if (!IsOperational() ||
             activeWeapon == null ||
-            directionIndex < 0)
-            return result;
+            directionIndex < 0 ||
+            directionIndex >= Directions.Length)
+            return;
 
-        Vector3Int origin = movement.CurrentCell;
+        // Prepare unit occupancy and provocateurs once.
 
-        int radius = Mathf.CeilToInt(
-            activeWeapon.reaction.range
-        );
+        if (!attack.PrepareReactionEvaluation(
+                activeWeapon))
+            return;
 
-        if (activeWeapon.maximumRange > 0f)
-        {
-            radius = Mathf.Min(
-                radius,
-                Mathf.CeilToInt(
-                    activeWeapon.maximumRange
-                )
-            );
-        }
+        Vector3Int origin =
+            movement.CurrentCell;
+
+        int radius =
+            Mathf.CeilToInt(GetSectorRadius());
 
         for (int x = -radius; x <= radius; x++)
         {
@@ -501,18 +614,20 @@ public class ChapterReactionScr : MonoBehaviour
                     battle.solidmap.HasTile(cell))
                     continue;
 
+                // Reuse the prepared attack cache.
+
                 float chance =
-                    attack.GetReactionHitChance(
+                    attack.EvaluateReactionCell(
                         cell,
                         activeWeapon
                     );
 
                 if (chance > 0f)
+                {
                     result[cell] = chance;
+                }
             }
         }
-
-        return result;
     }
 
     // ==================================================
@@ -522,7 +637,8 @@ public class ChapterReactionScr : MonoBehaviour
     private bool IsEnemy(ChapterMoveScr target)
     {
         if (target == null ||
-            target == movement)
+            target == movement ||
+            battle == null)
             return false;
 
         int ownerTeam = -1;
@@ -599,18 +715,14 @@ public class ChapterReactionScr : MonoBehaviour
 
         WeaponData weapon = activeWeapon;
 
-        if (attack.GetReactionHitChance(
-                target.CurrentCell,
-                weapon) <= 0f)
-            return false;
-
         resolving = true;
-
-        bool fired = false;
 
         try
         {
-            fired = attack.TryReactionAttack(
+            // TryReactionAttack already validates
+            // target accuracy and availability.
+
+            bool fired = attack.TryReactionAttack(
                 target.CurrentCell,
                 weapon
             );
@@ -618,15 +730,22 @@ public class ChapterReactionScr : MonoBehaviour
             if (!fired)
                 return false;
 
-            remainingShots--;
+            // Reaction may have been cancelled
+            // by an effect during the attack.
 
-            if (reactionEffect != null)
+            if (active)
             {
-                reactionEffect.effectPower =
-                    remainingShots;
+                remainingShots--;
+
+                if (reactionEffect != null)
+                {
+                    reactionEffect.effectPower =
+                        remainingShots;
+                }
             }
 
             if (weapon.reaction.interruptMovement &&
+                target != null &&
                 target.IsMoving)
             {
                 target.StopMovement();
@@ -641,7 +760,9 @@ public class ChapterReactionScr : MonoBehaviour
             }
 
             if (remainingShots <= 0)
+            {
                 CancelReaction();
+            }
 
             return true;
         }
@@ -661,19 +782,25 @@ public class ChapterReactionScr : MonoBehaviour
         BattleManagerScr manager,
         ChapterMoveScr target)
     {
+        if (manager == null || target == null)
+            return;
+
         ChapterReactionScr[] snapshot =
             instances.ToArray();
 
         foreach (ChapterReactionScr item in snapshot)
         {
             if (item == null ||
-                item.battle != manager)
+                item.battle != manager ||
+                !item.isActiveAndEnabled)
                 continue;
 
             if (item.movement == target)
             {
                 if (item.cancelOnOwnerMove)
+                {
                     item.CancelReaction();
+                }
 
                 continue;
             }
@@ -692,23 +819,25 @@ public class ChapterReactionScr : MonoBehaviour
         BattleManagerScr manager,
         ChapterMoveScr target)
     {
+        if (manager == null || target == null)
+            return;
+
         ChapterReactionScr[] snapshot =
             instances.ToArray();
+
+        ChapterScr state =
+            target.GetComponent<ChapterScr>();
 
         foreach (ChapterReactionScr item in snapshot)
         {
             if (item == null ||
                 item.battle != manager ||
-                item.movement == target)
+                item.movement == target ||
+                !item.isActiveAndEnabled)
                 continue;
 
-            if (target == null)
-                break;
-
-            ChapterScr state =
-                target.GetComponent<ChapterScr>();
-
-            if (state == null ||
+            if (target == null ||
+                state == null ||
                 state.IsDead ||
                 state.IsCritical ||
                 state.isStan)
@@ -727,7 +856,9 @@ public class ChapterReactionScr : MonoBehaviour
     private void HandleOwnerAttack()
     {
         if (cancelOnOwnerAttack && !resolving)
+        {
             CancelReaction();
+        }
     }
 
     private void HandleStateChanged()
@@ -735,6 +866,7 @@ public class ChapterReactionScr : MonoBehaviour
         if (!IsOperational())
         {
             CancelReaction();
+
             return;
         }
 
@@ -757,7 +889,9 @@ public class ChapterReactionScr : MonoBehaviour
     public void CancelReaction()
     {
         bool changed =
-            active || aiming || reactionEffect != null;
+            active ||
+            aiming ||
+            reactionEffect != null;
 
         Effect effect = reactionEffect;
 
@@ -770,14 +904,17 @@ public class ChapterReactionScr : MonoBehaviour
             chapter.effects.Contains(effect))
         {
             // Remove only this reaction's effect.
-            effect.effectTimer = 0;
 
-            chapter.RemoveEffect();
-            chapter.ApplyEffect();
+            chapter.RemoveEffectsFromSource(
+                chapter,
+                reactionSourceId
+            );
         }
 
         if (changed)
+        {
             NotifyChanged();
+        }
     }
 
     private void ResetReaction()
@@ -789,6 +926,8 @@ public class ChapterReactionScr : MonoBehaviour
         activeWeapon = null;
         directionIndex = -1;
         remainingShots = 0;
+
+        zoneBuffer.Clear();
     }
 
     private void NotifyChanged()
@@ -805,8 +944,8 @@ public class ChapterReactionScr : MonoBehaviour
     private bool CanShowActiveZone()
     {
         if (!active ||
-            !showActiveZone ||
-            !IsOperational())
+            !IsOperational() ||
+            !showActiveZone)
             return false;
 
         if (showEnemyZones)
@@ -816,8 +955,11 @@ public class ChapterReactionScr : MonoBehaviour
             battle.playerTeam >= battle.teams.Count)
             return false;
 
-        return battle.teams[battle.playerTeam]
-            .chapter.Contains(movement);
+        TeamScr playerTeam =
+            battle.teams[battle.playerTeam];
+
+        return playerTeam != null &&
+               playerTeam.chapter.Contains(movement);
     }
 
     private Color GetZoneColor(float chance)
@@ -829,11 +971,10 @@ public class ChapterReactionScr : MonoBehaviour
         if (!colorByAccuracy)
             return color;
 
-        Color accuracyColor = Color.HSVToRGB(
-            Mathf.Clamp(chance, 0f, 2f) / 3f,
-            1f,
-            1f
-        );
+        // Shared attack and reaction color calculation.
+
+        Color accuracyColor =
+            ChapterAttackScr.GetChanceColor(chance);
 
         accuracyColor.a = color.a;
 
@@ -874,10 +1015,9 @@ public class ChapterReactionScr : MonoBehaviour
 
         if (showPreview || CanShowActiveZone())
         {
-            Dictionary<Vector3Int, float> zone =
-                GetZoneCells();
+            FillZoneCells(zoneBuffer);
 
-            foreach (var pair in zone)
+            foreach (var pair in zoneBuffer)
             {
                 AddVisual(
                     buffer,
@@ -890,7 +1030,12 @@ public class ChapterReactionScr : MonoBehaviour
             }
 
             if (showBlindCells)
-                CollectBlindCells(buffer, zone);
+            {
+                CollectBlindCells(
+                    buffer,
+                    zoneBuffer
+                );
+            }
         }
 
         if (!aiming)
@@ -917,9 +1062,8 @@ public class ChapterReactionScr : MonoBehaviour
         Dictionary<Vector3Int, VisualCell> buffer,
         Dictionary<Vector3Int, float> zone)
     {
-        int radius = Mathf.CeilToInt(
-            activeWeapon.reaction.range
-        );
+        int radius =
+            Mathf.CeilToInt(GetSectorRadius());
 
         for (int x = -radius; x <= radius; x++)
         {
@@ -946,6 +1090,10 @@ public class ChapterReactionScr : MonoBehaviour
         }
     }
 
+    // ==================================================
+    // SHARED MAP UPDATE
+    // ==================================================
+
     public static void RefreshAllZones(
         BattleManagerScr manager)
     {
@@ -959,44 +1107,72 @@ public class ChapterReactionScr : MonoBehaviour
 
         if (!drawnMaps.TryGetValue(
                 map,
-                out HashSet<Vector3Int> drawn))
+                out VisualCache cache))
         {
-            drawn = new HashSet<Vector3Int>();
+            cache = new VisualCache();
 
-            drawnMaps[map] = drawn;
+            drawnMaps[map] = cache;
         }
 
-        foreach (Vector3Int cell in drawn)
+        // Protect against nested refresh calls.
+
+        if (cache.refreshing)
         {
-            map.SetTileFlags(cell, TileFlags.None);
-            map.SetColor(cell, Color.white);
-            map.SetTile(cell, null);
-        }
+            cache.pending = true;
 
-        drawn.Clear();
-
-        if (manager.battleOver)
             return;
-
-        Dictionary<Vector3Int, VisualCell> buffer =
-            new Dictionary<Vector3Int, VisualCell>();
-
-        foreach (ChapterReactionScr item in instances)
-        {
-            if (item == null ||
-                item.battle != manager ||
-                item.reactionMap != map)
-                continue;
-
-            item.CollectVisuals(buffer);
         }
 
-        foreach (var pair in buffer)
+        cache.refreshing = true;
+
+        try
         {
-            map.SetTile(
-                pair.Key,
-                pair.Value.tile
-            );
+            do
+            {
+                cache.pending = false;
+
+                RefreshMap(
+                    manager,
+                    map,
+                    cache
+                );
+            }
+            while (cache.pending);
+        }
+        finally
+        {
+            cache.refreshing = false;
+        }
+    }
+
+    private static void RefreshMap(
+        BattleManagerScr manager,
+        Tilemap map,
+        VisualCache cache)
+    {
+        cache.buffer.Clear();
+
+        // Collect the current visual state.
+
+        if (!manager.battleOver)
+        {
+            foreach (ChapterReactionScr item in instances)
+            {
+                if (item == null ||
+                    item.battle != manager ||
+                    item.reactionMap != map)
+                    continue;
+
+                item.CollectVisuals(cache.buffer);
+            }
+        }
+
+        // Remove cells that are no longer visible.
+
+        foreach (var pair in cache.drawn)
+        {
+            if (cache.buffer.ContainsKey(pair.Key))
+                continue;
 
             map.SetTileFlags(
                 pair.Key,
@@ -1005,10 +1181,116 @@ public class ChapterReactionScr : MonoBehaviour
 
             map.SetColor(
                 pair.Key,
-                pair.Value.color
+                Color.white
             );
 
-            drawn.Add(pair.Key);
+            map.SetTile(
+                pair.Key,
+                null
+            );
         }
+
+        // Update only new or changed cells.
+
+        foreach (var pair in cache.buffer)
+        {
+            Vector3Int cell = pair.Key;
+
+            VisualCell current = pair.Value;
+
+            bool existed =
+                cache.drawn.TryGetValue(
+                    cell,
+                    out VisualCell previous
+                );
+
+            bool tileChanged =
+                !existed ||
+                previous.tile != current.tile;
+
+            bool colorChanged =
+                !existed ||
+                previous.color != current.color;
+
+            if (!tileChanged && !colorChanged)
+                continue;
+
+            if (tileChanged)
+            {
+                map.SetTile(
+                    cell,
+                    current.tile
+                );
+            }
+
+            map.SetTileFlags(
+                cell,
+                TileFlags.None
+            );
+
+            map.SetColor(
+                cell,
+                current.color
+            );
+        }
+
+        // Swap buffers instead of allocating new ones.
+
+        Dictionary<Vector3Int, VisualCell> previousBuffer =
+            cache.drawn;
+
+        cache.drawn = cache.buffer;
+        cache.buffer = previousBuffer;
+
+        cache.buffer.Clear();
+    }
+
+    // ==================================================
+    // STATIC RESOURCE CLEANUP
+    // ==================================================
+
+    public static void ReleaseVisualization(
+        BattleManagerScr manager)
+    {
+        if (manager == null ||
+            manager.reactionmap == null)
+            return;
+
+        Tilemap map = manager.reactionmap;
+
+        if (!drawnMaps.TryGetValue(
+                map,
+                out VisualCache cache))
+            return;
+
+        foreach (var pair in cache.drawn)
+        {
+            map.SetTileFlags(
+                pair.Key,
+                TileFlags.None
+            );
+
+            map.SetColor(
+                pair.Key,
+                Color.white
+            );
+
+            map.SetTile(
+                pair.Key,
+                null
+            );
+        }
+
+        drawnMaps.Remove(map);
+    }
+
+    [RuntimeInitializeOnLoadMethod(
+        RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticResources()
+    {
+        instances.Clear();
+        drawnMaps.Clear();
+
+        nextReactionSourceId = 0;
     }
 }
