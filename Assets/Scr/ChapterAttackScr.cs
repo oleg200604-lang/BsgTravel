@@ -14,7 +14,6 @@ public class ChapterAttackScr : MonoBehaviour
     // SETTINGS
     // ==================================================
     public PuppetScr puppet;
-    [Header("Visualization")]
     public int maxVisualRadius => Rules.maxVisualRadius;
 
     public bool debugAttack => Rules.debugAttack;
