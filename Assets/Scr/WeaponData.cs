@@ -174,9 +174,6 @@ public class ReactionSettings
     [Range(1f, 360f)]
     public float angle = 90f;
 
-    [Min(0.1f)]
-    public float range = 6f;
-
     [Min(1)]
     public int actionCost = 1;
 

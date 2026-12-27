@@ -14,10 +14,15 @@ public class ChapterAttackScr : MonoBehaviour
     public PuppetScr puppet;
     [Header("Visualization")]
     [Min(1)]
-    public int maxVisualRadius = 20;
+    private int maxVisualRadius => battle.rules.maxVisualRadius;
 
-    public bool debugAttack = false;
 
+    private bool debugAttack =>
+        battle.rules.debugAttack;
+
+    private readonly Dictionary<Vector3Int, float>
+    attackAreaBuffer =
+        new Dictionary<Vector3Int, float>();
     // ==================================================
     // REFERENCES
     // ==================================================
@@ -129,7 +134,29 @@ public class ChapterAttackScr : MonoBehaviour
     // ==================================================
     // INITIALIZATION
     // ==================================================
+    public float GetObservationRange(
+    WeaponData weapon)
+    {
+        if (battle == null ||
+            battle.rules == null ||
+            weapon == null)
+            return 0f;
 
+        float radius = Mathf.Max(
+            0f,
+            maxVisualRadius
+        );
+
+        if (weapon.maximumRange > 0f)
+        {
+            radius = Mathf.Min(
+                radius,
+                weapon.maximumRange
+            );
+        }
+
+        return radius;
+    }
     public void Initialize(Tilemap tilemaps, BattleManagerScr manager)
     {
         tilemap = tilemaps;
@@ -456,18 +483,22 @@ public class ChapterAttackScr : MonoBehaviour
     }
 
     private bool IsWithinRange(
-        Vector3Int target,
-        WeaponData weapon)
+     Vector3Int target,
+     WeaponData weapon)
     {
-        if (weapon.maximumRange <= 0f)
-            return true;
+        if (weapon == null)
+            return false;
 
-        float distance = Vector3Int.Distance(
-            moveScr.CurrentCell,
-            target
-        );
+        Vector3Int delta =
+            target - moveScr.CurrentCell;
 
-        return distance <= weapon.maximumRange;
+        delta.z = 0;
+
+        float radius =
+            GetObservationRange(weapon);
+
+        return delta.sqrMagnitude <=
+               radius * radius;
     }
 
     private bool CanCritical(WeaponData weapon)
@@ -482,15 +513,139 @@ public class ChapterAttackScr : MonoBehaviour
     }
 
     private float CalculateInterference(
-        float distance,
-        WeaponData weapon)
+    float distance,
+    WeaponData weapon)
     {
         return Mathf.Max(
             0f,
-            weapon.GetRangePenalty(distance + 1f)
+            weapon.GetRangePenalty(distance)
         );
     }
+    public void FillAttackArea(
+    WeaponData weapon,
+    Dictionary<Vector3Int, float> result,
+    bool reactionMode = false,
+    System.Predicate<Vector3Int> cellFilter = null)
+    {
+        if (result == null)
+            return;
 
+        result.Clear();
+
+        if (!IsInitialized() ||
+            battle.rules == null ||
+            battle.battleOver ||
+            weapon == null ||
+            chapterScr.IsDead ||
+            chapterScr.IsCritical ||
+            chapterScr.isStan)
+            return;
+
+        if (reactionMode &&
+            (weapon.reaction == null ||
+             !weapon.reaction.enabled))
+            return;
+
+        // Prepare combat data only once.
+
+        RefreshOccupiedCells();
+        RefreshProvocateurs(weapon);
+
+        Vector3Int origin =
+            moveScr.CurrentCell;
+
+        float radius =
+            GetObservationRange(weapon);
+
+        float radiusSquared =
+            radius * radius;
+
+        int searchRadius =
+            Mathf.CeilToInt(radius);
+
+        BoundsInt bounds =
+            tilemap.cellBounds;
+
+        int minX = Mathf.Max(
+            bounds.xMin,
+            origin.x - searchRadius
+        );
+
+        int maxX = Mathf.Min(
+            bounds.xMax - 1,
+            origin.x + searchRadius
+        );
+
+        int minY = Mathf.Max(
+            bounds.yMin,
+            origin.y - searchRadius
+        );
+
+        int maxY = Mathf.Min(
+            bounds.yMax - 1,
+            origin.y + searchRadius
+        );
+
+        for (int x = minX; x <= maxX; x++)
+        {
+            for (int y = minY; y <= maxY; y++)
+            {
+                Vector3Int cell =
+                    new Vector3Int(x, y, 0);
+
+                if (cell == origin)
+                    continue;
+
+                Vector3Int delta =
+                    cell - origin;
+
+                delta.z = 0;
+
+                if (delta.sqrMagnitude >
+                    radiusSquared)
+                    continue;
+
+                // Reaction sector or another filter.
+
+                if (cellFilter != null &&
+                    !cellFilter(cell))
+                    continue;
+
+                if (!IsFloor(cell))
+                    continue;
+
+                // Provocation restricts actual targets,
+                // not visualization of empty cells.
+
+                if (occupiedCells.ContainsKey(cell) &&
+                    availableProvocateurs.Count > 0 &&
+                    !availableProvocateurs.Contains(cell))
+                    continue;
+
+                ShotResult shot =
+                    TraceShot(cell, weapon);
+
+                if (shot == null)
+                    continue;
+
+                float chance =
+                    shot.targetChance;
+
+                if (reactionMode)
+                {
+                    chance = ModifyReactionChance(
+                        chance,
+                        weapon
+                    );
+                }
+
+                if (chance <= 0f)
+                    continue;
+
+                result[cell] = chance;
+            }
+        }
+    }
     private float CalculateChance(
         Vector3Int target,
         float livingCover,
@@ -1151,27 +1306,32 @@ public class ChapterAttackScr : MonoBehaviour
     }
 
     public float EvaluateReactionCell(
-        Vector3Int target,
-        WeaponData weapon)
+    Vector3Int target,
+    WeaponData weapon)
     {
         if (!CanEvaluateReaction(weapon))
             return 0f;
 
         target.z = 0;
 
-        if (availableProvocateurs.Count > 0 &&
+        if (!IsWithinRange(target, weapon))
+            return 0f;
+
+        if (occupiedCells.ContainsKey(target) &&
+            availableProvocateurs.Count > 0 &&
             !availableProvocateurs.Contains(target))
             return 0f;
 
         ShotResult result =
             TraceShot(target, weapon);
 
-        return result != null
-            ? ModifyReactionChance(
-                result.targetChance,
-                weapon
-            )
-            : 0f;
+        if (result == null)
+            return 0f;
+
+        return ModifyReactionChance(
+            result.targetChance,
+            weapon
+        );
     }
 
     public float GetReactionHitChance(
@@ -1789,50 +1949,34 @@ public class ChapterAttackScr : MonoBehaviour
             battle.tiles.Length < 5)
             return;
 
-        RefreshOccupiedCells();
-        RefreshProvocateurs(activeWeapon);
-
-        Vector3Int origin = moveScr.CurrentCell;
-
-        int radius = Mathf.Max(
-            1,
-            maxVisualRadius
+        FillAttackArea(
+            activeWeapon,
+            attackAreaBuffer
         );
 
-        if (activeWeapon.maximumRange > 0f)
+        foreach (var pair in attackAreaBuffer)
         {
-            radius = Mathf.Min(
-                radius,
-                Mathf.CeilToInt(
-                    activeWeapon.maximumRange
-                )
-            );
-        }
+            Vector3Int cell = pair.Key;
 
-        for (int x = -radius; x <= radius; x++)
-        {
-            for (int y = -radius; y <= radius; y++)
+            float chance = pair.Value;
+
+            bool occupied =
+                occupiedCells.ContainsKey(cell);
+
+            int tileIndex =
+                occupied ? 3 : 4;
+
+            if (hasPreview &&
+                targetCell == cell)
             {
-                Vector3Int cell =
-                    origin +
-                    new Vector3Int(x, y, 0);
-
-                DrawAttackCell(cell);
+                tileIndex = 0;
             }
-        }
 
-        // Highlight distant units outside visual radius.
-
-        foreach (var pair in occupiedCells)
-        {
-            Vector3Int offset =
-                pair.Key - origin;
-
-            if (Mathf.Abs(offset.x) <= radius &&
-                Mathf.Abs(offset.y) <= radius)
-                continue;
-
-            DrawAttackCell(pair.Key);
+            SetHighlight(
+                cell,
+                battle.tiles[tileIndex],
+                GetChanceColor(chance)
+            );
         }
     }
 }

@@ -504,22 +504,13 @@ public class ChapterReactionScr : MonoBehaviour
 
     private float GetSectorRadius()
     {
-        if (activeWeapon == null ||
-            activeWeapon.reaction == null)
+        if (attack == null ||
+            activeWeapon == null)
             return 0f;
 
-        float radius =
-            activeWeapon.reaction.range;
-
-        if (activeWeapon.maximumRange > 0f)
-        {
-            radius = Mathf.Min(
-                radius,
-                activeWeapon.maximumRange
-            );
-        }
-
-        return radius;
+        return attack.GetObservationRange(
+            activeWeapon
+        );
     }
 
     public bool IsInsideSector(Vector3Int cell)
@@ -540,29 +531,27 @@ public class ChapterReactionScr : MonoBehaviour
         if (offset.sqrMagnitude <= 0f)
             return false;
 
-        float radius = GetSectorRadius();
-
-        if (offset.sqrMagnitude > radius * radius)
-            return false;
-
         Vector3Int selected =
             Directions[directionIndex];
 
-        Vector2 forward = new Vector2(
-            selected.x,
-            selected.y
-        );
+        Vector2 forward =
+            new Vector2(
+                selected.x,
+                selected.y
+            );
 
-        float angle = Vector2.Angle(
+        float halfAngle =
+            Mathf.Clamp(
+                activeWeapon.reaction.angle,
+                1f,
+                360f
+            ) * 0.5f;
+
+        return Vector2.Angle(
             forward,
             offset
-        );
-
-        return angle <=
-            activeWeapon.reaction.angle * 0.5f
-            + 0.001f;
+        ) <= halfAngle + 0.001f;
     }
-
     // ==================================================
     // ZONE EVALUATION
     // ==================================================
@@ -588,46 +577,12 @@ public class ChapterReactionScr : MonoBehaviour
             directionIndex >= Directions.Length)
             return;
 
-        // Prepare unit occupancy and provocateurs once.
-
-        if (!attack.PrepareReactionEvaluation(
-                activeWeapon))
-            return;
-
-        Vector3Int origin =
-            movement.CurrentCell;
-
-        int radius =
-            Mathf.CeilToInt(GetSectorRadius());
-
-        for (int x = -radius; x <= radius; x++)
-        {
-            for (int y = -radius; y <= radius; y++)
-            {
-                Vector3Int cell = origin +
-                    new Vector3Int(x, y, 0);
-
-                if (!IsInsideSector(cell))
-                    continue;
-
-                if (!battle.tilemap.HasTile(cell) ||
-                    battle.solidmap.HasTile(cell))
-                    continue;
-
-                // Reuse the prepared attack cache.
-
-                float chance =
-                    attack.EvaluateReactionCell(
-                        cell,
-                        activeWeapon
-                    );
-
-                if (chance > 0f)
-                {
-                    result[cell] = chance;
-                }
-            }
-        }
+        attack.FillAttackArea(
+            activeWeapon,
+            result,
+            true,
+            IsInsideSector
+        );
     }
 
     // ==================================================
@@ -1029,19 +984,59 @@ public class ChapterReactionScr : MonoBehaviour
     }
 
     private void CollectBlindCells(
-        Dictionary<Vector3Int, VisualCell> buffer,
-        Dictionary<Vector3Int, float> zone)
+    Dictionary<Vector3Int, VisualCell> buffer,
+    Dictionary<Vector3Int, float> zone)
     {
-        int radius =
-            Mathf.CeilToInt(GetSectorRadius());
+        float radius =
+            GetSectorRadius();
 
-        for (int x = -radius; x <= radius; x++)
+        float radiusSquared =
+            radius * radius;
+
+        int searchRadius =
+            Mathf.CeilToInt(radius);
+
+        Vector3Int origin =
+            movement.CurrentCell;
+
+        BoundsInt bounds =
+            battle.tilemap.cellBounds;
+
+        int minX = Mathf.Max(
+            bounds.xMin,
+            origin.x - searchRadius
+        );
+
+        int maxX = Mathf.Min(
+            bounds.xMax - 1,
+            origin.x + searchRadius
+        );
+
+        int minY = Mathf.Max(
+            bounds.yMin,
+            origin.y - searchRadius
+        );
+
+        int maxY = Mathf.Min(
+            bounds.yMax - 1,
+            origin.y + searchRadius
+        );
+
+        for (int x = minX; x <= maxX; x++)
         {
-            for (int y = -radius; y <= radius; y++)
+            for (int y = minY; y <= maxY; y++)
             {
                 Vector3Int cell =
-                    movement.CurrentCell +
                     new Vector3Int(x, y, 0);
+
+                Vector3Int delta =
+                    cell - origin;
+
+                delta.z = 0;
+
+                if (delta.sqrMagnitude >
+                    radiusSquared)
+                    continue;
 
                 if (!IsInsideSector(cell) ||
                     zone.ContainsKey(cell) ||
