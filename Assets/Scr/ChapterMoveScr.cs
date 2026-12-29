@@ -495,14 +495,16 @@ public class ChapterMoveScr : MonoBehaviour
 
     private bool IsTerrainWalkable(Vector3Int cell)
     {
-        return tilemap.HasTile(cell) &&
-               !solidmap.HasTile(cell);
+        return battle.Map.IsWalkable(cell);
     }
 
     private bool IsWalkable(Vector3Int cell)
     {
-        return IsTerrainWalkable(cell) &&
-               !battle.IsCellOccupied(cell, this);
+        return battle.Map.IsWalkable(cell) &&
+               !battle.Registry.IsCellOccupied(
+                   cell,
+                   this
+               );
     }
 
     private bool CanStep(
@@ -532,14 +534,24 @@ public class ChapterMoveScr : MonoBehaviour
         return true;
     }
 
-    private float StepCost(Vector3Int direction)
+    private float StepCost(
+    Vector3Int from,
+    Vector3Int to)
     {
-        return Mathf.Max(
-            0.001f,
+        Vector3Int direction = to - from;
+
+        float baseCost =
             direction.x != 0 &&
             direction.y != 0
                 ? diagonalCost
-                : straightCost
+                : straightCost;
+
+        float multiplier =
+            battle.Map.GetMovementMultiplier(to);
+
+        return Mathf.Max(
+            0.001f,
+            baseCost * multiplier
         );
     }
 
@@ -594,7 +606,7 @@ public class ChapterMoveScr : MonoBehaviour
 
                 float newCost =
                     costs[current] +
-                    StepCost(direction);
+                    StepCost(current, neighbor);
 
                 if (newCost > maxCost + 0.001f)
                     continue;

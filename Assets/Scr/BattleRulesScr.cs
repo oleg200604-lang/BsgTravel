@@ -3,6 +3,11 @@ using UnityEngine;
 [CreateAssetMenu( fileName = "BattleRules", menuName = "Field Division/Battle Rules")]
 public class BattleRulesScr : ScriptableObject
 {
+    [Header("Observation")]
+
+    [Min(0f)]
+    public float observationRange = 15f;
+
     [Header("Movement")]
 
     public float moveSpeed = 5f;

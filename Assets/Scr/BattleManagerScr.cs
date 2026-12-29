@@ -15,6 +15,14 @@ public enum Command
 
 public class BattleManagerScr : MonoBehaviour
 {
+    [Header("Map Definitions")]
+
+    public List<CellData> cellDefinitions =
+    new List<CellData>();
+
+    public BattleMapScr Map { get; } =
+        new BattleMapScr();
+
     [Header("Global Rules")]
 
     public BattleRulesScr rules;
@@ -78,23 +86,42 @@ public class BattleManagerScr : MonoBehaviour
     // INITIALIZATION
     // ==================================================
 
-    private void Awake()
+private void Awake()
+{
+    if (rules == null)
     {
-        if (rules == null)
-        {
-            Debug.LogError(
-                "BattleRules is not assigned!",
-                this
-            );
+        Debug.LogError(
+            "BattleRules is not assigned!",
+            this
+        );
 
-            enabled = false;
-            return;
-        }
-
-        mouseInput = new MouseInput();
-
-        InitializeTeams();
+        enabled = false;
+        return;
     }
+
+    if (tilemap == null)
+    {
+        Debug.LogError(
+            "Tilemap is not assigned!",
+            this
+        );
+
+        enabled = false;
+        return;
+    }
+
+    mouseInput = new MouseInput();
+
+    Map.Initialize(
+        tilemap,
+        solidmap,
+        cellDefinitions
+    );
+
+    InitializeTeams();
+
+    Map.OnCellChanged += HandleMapChanged;
+}
 
     private void InitializeTeams()
     {
@@ -111,7 +138,13 @@ public class BattleManagerScr : MonoBehaviour
             }
         }
     }
+    private void HandleMapChanged(Vector3Int cell)
+    {
+        if (battleOver)
+            return;
 
+        ChapterReactionScr.RefreshAllZones(this);
+    }
     public void InitializeChapter(ChapterMoveScr unit, int teamIndex)
     {
         if (unit == null ||
@@ -266,9 +299,25 @@ public class BattleManagerScr : MonoBehaviour
 
         mouseInput.Disable();
     }
+    public bool BuildCell(
+    Vector3Int cell,
+    CellData data)
+    {
+        if (battleOver ||
+            data == null ||
+            Registry.IsCellOccupied(cell))
+            return false;
 
+        return Map.BuildCell(
+            cell,
+            data
+        );
+    }
     private void OnDestroy()
     {
+        Map.OnCellChanged -= HandleMapChanged;
+
+        Map.Clear();
         Registry.Clear();
 
         ChapterReactionScr.ReleaseVisualization(this);

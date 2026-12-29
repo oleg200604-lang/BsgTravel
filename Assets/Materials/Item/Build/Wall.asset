@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b84abc5bad3a7b8449fa252ffbd5824f, type: 3}
+  m_Name: Wall
+  m_EditorClassIdentifier: Assembly-CSharp::CellData
+  tile: {fileID: 11400000, guid: 24162dbe03a12914fb22544f1c0f2e2a, type: 2}
+  blocksMovement: 0
+  movementMultiplier: 1
+  blocksShot: 0
+  coverPenalty: 0
+  maxHealth: 1000
+  destroyedCell: {fileID: 0}

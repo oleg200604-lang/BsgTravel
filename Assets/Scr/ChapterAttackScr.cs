@@ -324,18 +324,18 @@ public class ChapterAttackScr : MonoBehaviour
 
     private bool IsFloor(Vector3Int cell)
     {
-        return tilemap.HasTile(cell) &&
-               !solidmap.HasTile(cell);
+        return battle.Map.HasFloor(cell) &&
+               !battle.Map.IsStaticWall(cell);
     }
 
     private bool IsRayBlocked(
-        Vector3Int cell,
-        bool penetrating)
+    Vector3Int cell,
+    bool penetrating)
     {
-        if (solidmap.HasTile(cell))
-            return !penetrating;
-
-        return !tilemap.HasTile(cell);
+        return battle.Map.IsShotBlocked(
+            cell,
+            penetrating
+        );
     }
 
     // ==================================================
