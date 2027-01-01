@@ -16,7 +16,8 @@ public class ChapterAttackScr : MonoBehaviour
     [Min(1)]
     private int maxVisualRadius => battle.rules.maxVisualRadius;
 
-
+    private readonly List<Vector2> peekPositionsBuffer =
+    new List<Vector2>(9);
     private bool debugAttack =>
         battle.rules.debugAttack;
 
@@ -682,10 +683,7 @@ public class ChapterAttackScr : MonoBehaviour
 
     private Vector2 CellCenter(Vector3Int cell)
     {
-        return new Vector2(
-            cell.x + 0.5f,
-            cell.y + 0.5f
-        );
+        return BattleMapScr.CellCenter(cell);
     }
 
     private Vector3Int PointToCell(Vector2 point)
@@ -721,177 +719,33 @@ public class ChapterAttackScr : MonoBehaviour
         bool penetrating,
         List<Vector3Int> cells)
     {
-        cells.Clear();
-
-        Vector3Int current = PointToCell(from);
-        Vector3Int end = PointToCell(to);
-
-        if (IsRayBlocked(current, penetrating))
-            return false;
-
-        Vector2 delta = to - from;
-
-        int stepX = delta.x > 0f ? 1 :
-                    delta.x < 0f ? -1 : 0;
-
-        int stepY = delta.y > 0f ? 1 :
-                    delta.y < 0f ? -1 : 0;
-
-        float tDeltaX = stepX == 0
-            ? float.PositiveInfinity
-            : 1f / Mathf.Abs(delta.x);
-
-        float tDeltaY = stepY == 0
-            ? float.PositiveInfinity
-            : 1f / Mathf.Abs(delta.y);
-
-        float boundaryX = stepX > 0
-            ? current.x + 1f
-            : current.x;
-
-        float boundaryY = stepY > 0
-            ? current.y + 1f
-            : current.y;
-
-        float tMaxX = stepX == 0
-            ? float.PositiveInfinity
-            : (boundaryX - from.x) / delta.x;
-
-        float tMaxY = stepY == 0
-            ? float.PositiveInfinity
-            : (boundaryY - from.y) / delta.y;
-
-        int maxSteps =
-            Mathf.Abs(end.x - current.x) +
-            Mathf.Abs(end.y - current.y) + 2;
-
-        for (int i = 0; i < maxSteps; i++)
-        {
-            if (current == end)
-                return true;
-
-            bool crossX = current.x != end.x;
-            bool crossY = current.y != end.y;
-
-            // Exact corner intersection.
-            if (crossX &&
-                crossY &&
-                Mathf.Abs(tMaxX - tMaxY) <= Epsilon)
-            {
-                Vector3Int sideX = current +
-                    new Vector3Int(stepX, 0, 0);
-
-                Vector3Int sideY = current +
-                    new Vector3Int(0, stepY, 0);
-
-                if (IsRayBlocked(sideX, penetrating) ||
-                    IsRayBlocked(sideY, penetrating))
-                    return false;
-
-                current.x += stepX;
-                current.y += stepY;
-
-                tMaxX += tDeltaX;
-                tMaxY += tDeltaY;
-            }
-            else if (crossX &&
-                     (!crossY || tMaxX < tMaxY))
-            {
-                current.x += stepX;
-
-                tMaxX += tDeltaX;
-            }
-            else
-            {
-                current.y += stepY;
-
-                tMaxY += tDeltaY;
-            }
-
-            if (IsRayBlocked(current, penetrating))
-                return false;
-
-            cells.Add(current);
-        }
-
-        return current == end;
+        return battle.Map.TraceRay(
+            from,
+            to,
+            penetrating,
+            cells,
+            false
+        );
     }
 
     // ==================================================
     // PEEK POSITIONS
     // ==================================================
-
     private List<Vector2> GetPeekPositions(
         Vector3Int origin,
         Vector3Int target,
         WeaponData weapon)
     {
-        Vector2 center = CellCenter(origin);
-
-        List<Vector2> positions =
-            new List<Vector2> { center };
-
-        if (!weapon.cover.allowPeeking ||
-            IsPenetrating(weapon) ||
-            weapon.cover.peekOffset <= 0f)
-            return positions;
-
-        // Never leave the original cell.
-        float offset = Mathf.Clamp(
+        battle.Map.CollectPeekPositions(
+            origin,
+            target,
+            weapon.cover.allowPeeking &&
+            !IsPenetrating(weapon),
             weapon.cover.peekOffset,
-            0f,
-            0.499f
+            peekPositionsBuffer
         );
 
-        Vector3Int toTarget = target - origin;
-
-        foreach (Vector3Int direction in CardinalDirections)
-        {
-            Vector3Int wall = origin + direction;
-
-            if (!solidmap.HasTile(wall))
-                continue;
-
-            // The wall must face the target.
-            if (Vector3.Dot(
-                    (Vector3)direction,
-                    (Vector3)toTarget) <= 0f)
-                continue;
-
-            Vector3Int side = new Vector3Int(
-                -direction.y,
-                direction.x,
-                0
-            );
-
-            for (int sign = -1; sign <= 1; sign += 2)
-            {
-                Vector3Int peekDirection =
-                    side * sign;
-
-                Vector3Int adjacent =
-                    origin + peekDirection;
-
-                Vector3Int wallEdge =
-                    wall + peekDirection;
-
-                // Only real wall edges allow peeking.
-                if (!IsFloor(adjacent) ||
-                    !IsFloor(wallEdge))
-                    continue;
-
-                Vector2 point = center +
-                    new Vector2(
-                        peekDirection.x,
-                        peekDirection.y
-                    ) * offset;
-
-                if (!positions.Contains(point))
-                    positions.Add(point);
-            }
-        }
-
-        return positions;
+        return peekPositionsBuffer;
     }
 
     // ==================================================

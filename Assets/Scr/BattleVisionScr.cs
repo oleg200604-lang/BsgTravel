@@ -322,83 +322,17 @@ public sealed class BattleVisionScr
         Vector3Int origin,
         Vector3Int target)
     {
-        if (origin == target)
-            return true;
-
-        int x = origin.x;
-
-        int y = origin.y;
-
-        int dx = Mathf.Abs(target.x - x);
-
-        int dy = Mathf.Abs(target.y - y);
-
-        int sx = target.x > x ? 1 : -1;
-
-        int sy = target.y > y ? 1 : -1;
-
-        int ix = 0;
-
-        int iy = 0;
-
-        while (ix < dx || iy < dy)
-        {
-            long decision =
-                (1L + 2L * ix) * dy -
-                (1L + 2L * iy) * dx;
-
-            if (decision == 0)
-            {
-                Vector3Int sideX =
-                    new Vector3Int(x + sx, y, 0);
-
-                Vector3Int sideY =
-                    new Vector3Int(x, y + sy, 0);
-
-                if (BlocksVision(sideX) ||
-                    BlocksVision(sideY))
-                    return false;
-
-                x += sx;
-                y += sy;
-
-                ix++;
-                iy++;
-            }
-            else if (decision < 0)
-            {
-                x += sx;
-                ix++;
-            }
-            else
-            {
-                y += sy;
-                iy++;
-            }
-
-            Vector3Int cell =
-                new Vector3Int(x, y, 0);
-
-            // The wall itself is visible.
-            // Cells behind it are not.
-
-            if (cell == target)
-                return true;
-
-            if (BlocksVision(cell))
-                return false;
-        }
-
-        return true;
+        return battle.Map.HasLineOfSight(
+            origin,
+            target
+        );
     }
 
     // ==================================================
     // COLLECT VISION
     // ==================================================
 
-    private void CollectVision(
-        BattleRegistryScr.UnitData unit,
-        TeamVision result)
+    private void CollectVision(BattleRegistryScr.UnitData unit, TeamVision result)
     {
         Vector3Int origin = unit.Cell;
 
