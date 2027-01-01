@@ -12,10 +12,6 @@ public class ChapterAttackScr : MonoBehaviour
     // SETTINGS
     // ==================================================
     public PuppetScr puppet;
-    [Header("Visualization")]
-    [Min(1)]
-    private int maxVisualRadius => battle.rules.maxVisualRadius;
-
     private readonly List<Vector2> peekPositionsBuffer =
     new List<Vector2>(9);
     private bool debugAttack =>
@@ -332,11 +328,6 @@ public class ChapterAttackScr : MonoBehaviour
         return battle.Map.HasFloor(cell) && !battle.Map.IsStaticWall(cell);
     }
 
-    private bool IsRayBlocked(Vector3Int cell, bool penetrating)
-    {
-        return battle.Map.IsShotBlocked(cell, penetrating);
-    }
-
     // ==================================================
     // CHAPTER CACHE
     // ==================================================
@@ -511,7 +502,7 @@ public class ChapterAttackScr : MonoBehaviour
 
         result.Clear();
 
-        if (!IsInitialized() || battle.rules == null || battle.battleOver || weapon == null || chapterScr.IsDead ||  chapterScr.IsCritical || chapterScr.isStan)
+        if (!IsInitialized() || battle.rules == null || battle.battleOver || weapon == null || chapterScr.IsDead || chapterScr.IsCritical || chapterScr.isStan)
             return;
 
         if (reactionMode && (weapon.reaction == null || !weapon.reaction.enabled))
@@ -584,7 +575,7 @@ public class ChapterAttackScr : MonoBehaviour
 
                 if (!IsFloor(cell))
                     continue;
-                if (!battle.Vision.CanDetect( moveScr, cell))
+                if (!battle.Vision.CanDetect(moveScr, cell))
                     continue;
                 // Provocation restricts actual targets,
                 // not visualization of empty cells.
@@ -684,15 +675,6 @@ public class ChapterAttackScr : MonoBehaviour
     private Vector2 CellCenter(Vector3Int cell)
     {
         return BattleMapScr.CellCenter(cell);
-    }
-
-    private Vector3Int PointToCell(Vector2 point)
-    {
-        return new Vector3Int(
-            Mathf.FloorToInt(point.x),
-            Mathf.FloorToInt(point.y),
-            0
-        );
     }
 
     private Vector3 GridToWorld(Vector2 point)
@@ -1726,39 +1708,6 @@ public class ChapterAttackScr : MonoBehaviour
         }
 
         drawnCells.Clear();
-    }
-
-    private void DrawAttackCell(Vector3Int cell)
-    {
-        if (!IsFloor(cell) ||
-            cell == moveScr.CurrentCell)
-            return;
-
-        bool occupied =
-            occupiedCells.ContainsKey(cell);
-
-        if (occupied && !IsValidTarget(cell))
-            return;
-
-        ShotResult result =
-            TraceShot(cell, activeWeapon);
-
-        if (result == null ||
-            result.targetChance <= 0f)
-            return;
-
-        int tileIndex = occupied ? 3 : 4;
-
-        if (hasPreview && targetCell == cell)
-        {
-            tileIndex = 0;
-        }
-
-        SetHighlight(
-            cell,
-            battle.tiles[tileIndex],
-            GetChanceColor(result.targetChance)
-        );
     }
 
     private void Redraw()

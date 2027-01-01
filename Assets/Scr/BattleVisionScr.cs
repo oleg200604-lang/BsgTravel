@@ -126,35 +126,6 @@ public sealed class BattleVisionScr
     // EVENTS
     // ==================================================
 
-    private void RefreshUnits()
-    {
-        TeamVision player =
-            GetTeamVision(battle.playerTeam);
-
-        foreach (var unit in battle.Registry.Units)
-        {
-            if (!unit.IsActive ||
-                unit.Movement.puppet == null)
-                continue;
-
-            Visibility visibility =
-                Visibility.Hidden;
-
-            if (unit.TeamIndex == battle.playerTeam ||
-                player.visible.Contains(unit.Cell))
-            {
-                visibility = Visibility.Visible;
-            }
-            else if (player.detected.Contains(unit.Cell))
-            {
-                visibility = Visibility.Detected;
-            }
-
-            unit.Movement.puppet.SetVision(
-                visibility
-            );
-        }
-    }
     private void Subscribe(ChapterScr state)
     {
         if (state == null ||
@@ -304,14 +275,6 @@ public sealed class BattleVisionScr
     {
         return battle.Map.HasFloor(cell) ||
                battle.Map.IsStaticWall(cell);
-    }
-
-    private bool BlocksVision(Vector3Int cell)
-    {
-        return battle.Map.IsShotBlocked(
-            cell,
-            false
-        );
     }
 
     // ==================================================

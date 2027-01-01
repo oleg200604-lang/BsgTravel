@@ -19,9 +19,6 @@ public class ChapterMoveScr : MonoBehaviour
     private Tilemap tilemap =>
         battle.tilemap;
 
-    private Tilemap solidmap =>
-        battle.solidmap;
-
     private Tilemap highlightmap =>
         battle.highlightmap;
 
