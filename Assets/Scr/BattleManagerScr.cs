@@ -542,6 +542,18 @@ public class BattleManagerScr : MonoBehaviour
             IsAnyChapterMoving())
             return;
 
+        int teamIndex = Registry.GetTeamIndex(unit);
+
+        if (teamIndex < 0)
+            return;
+
+        if (teamIndex != playerTeam)
+        {
+            if (Vision.GetPlayerVisibility(unit.CurrentCell) !=
+                BattleVisionScr.Visibility.Visible)
+                return;
+        }
+
         bool same = selected == unit;
 
         DeselectCurrent();

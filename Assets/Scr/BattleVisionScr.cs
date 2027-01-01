@@ -405,7 +405,6 @@ public sealed class BattleVisionScr
             return false;
 
         refreshing = true;
-
         dirty = false;
 
         try
@@ -413,7 +412,6 @@ public sealed class BattleVisionScr
             foreach (TeamVision data in teamVision.Values)
             {
                 data.visible.Clear();
-
                 data.detected.Clear();
             }
 
@@ -422,12 +420,9 @@ public sealed class BattleVisionScr
                 TeamVision data =
                     GetTeamVision(unit.TeamIndex);
 
-                // Even critical allies remain known.
-
                 if (unit.IsActive)
                 {
                     data.visible.Add(unit.Cell);
-
                     data.detected.Remove(unit.Cell);
                 }
 
@@ -438,6 +433,8 @@ public sealed class BattleVisionScr
             }
 
             RefreshFog();
+
+            RefreshUnits();
 
             Version++;
         }
@@ -692,4 +689,36 @@ public sealed class BattleVisionScr
 
         fogTile = null;
     }
+
+    private void RefreshUnits()
+    {
+        TeamVision player =
+            GetTeamVision(battle.playerTeam);
+
+        foreach (var unit in battle.Registry.Units)
+        {
+            if (!unit.IsActive)
+                continue;
+
+            PuppetScr puppet = unit.Movement.puppet;
+
+            if (puppet == null)
+                continue;
+
+            Visibility visibility = Visibility.Hidden;
+
+            if (unit.TeamIndex == battle.playerTeam ||
+                player.visible.Contains(unit.Cell))
+            {
+                visibility = Visibility.Visible;
+            }
+            else if (player.detected.Contains(unit.Cell))
+            {
+                visibility = Visibility.Detected;
+            }
+
+            puppet.SetVision(visibility);
+        }
+    }
+
 }

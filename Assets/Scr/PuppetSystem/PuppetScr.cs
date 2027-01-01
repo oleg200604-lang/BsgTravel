@@ -35,13 +35,6 @@ public class PuppetScr : MonoBehaviour
 
     private bool effectiveAiming;
 
-    [Header("Vision")]
-
-    public SpriteRenderer visionSilhouette;
-
-    private SpriteRenderer[] visionRenderers;
-
-    private bool[] originalRendererStates;
 
     [Header("Visual Hierarchy")]
     public Transform visualRoot;
@@ -57,6 +50,20 @@ public class PuppetScr : MonoBehaviour
     [Header("Arms IK")]
     public PuppetIKScr rightArm = new PuppetIKScr();
     public PuppetIKScr leftArm = new PuppetIKScr();
+
+    [Header("Vision")]
+
+    public SpriteRenderer visionSilhouette;
+
+    private SpriteRenderer[] visionRenderers;
+
+    private BattleVisionScr.Visibility currentVisibility =
+        BattleVisionScr.Visibility.Visible;
+
+    private bool visionInitialized;
+
+    public BattleVisionScr.Visibility CurrentVisibility =>
+        currentVisibility;
 
     // ========================================
     // SETTINGS
@@ -132,28 +139,30 @@ public class PuppetScr : MonoBehaviour
                 : transform;
 
         visionRenderers =
-            root.GetComponentsInChildren<SpriteRenderer>(
-                true
-            );
-
-        originalRendererStates =
-            new bool[visionRenderers.Length];
-
-        for (int i = 0; i < visionRenderers.Length; i++)
-        {
-            originalRendererStates[i] =
-                visionRenderers[i].enabled;
-        }
+            root.GetComponentsInChildren<SpriteRenderer>(true);
 
         if (visionSilhouette != null)
-            visionSilhouette.enabled = false;
+        {
+            visionSilhouette.enabled = true;
+            visionSilhouette.forceRenderingOff = true;
+        }
+
+        visionInitialized = false;
     }
 
     public void SetVision(
-    BattleVisionScr.Visibility visibility)
+        BattleVisionScr.Visibility visibility)
     {
         if (visionRenderers == null)
             InitializeVision();
+
+        if (visionInitialized &&
+            currentVisibility == visibility)
+            return;
+
+        currentVisibility = visibility;
+
+        visionInitialized = true;
 
         bool visible =
             visibility ==
@@ -163,22 +172,18 @@ public class PuppetScr : MonoBehaviour
             visibility ==
             BattleVisionScr.Visibility.Detected;
 
-        for (int i = 0; i < visionRenderers.Length; i++)
+        foreach (SpriteRenderer renderer in visionRenderers)
         {
-            SpriteRenderer renderer =
-                visionRenderers[i];
-
             if (renderer == null ||
                 renderer == visionSilhouette)
                 continue;
 
-            renderer.enabled =
-                visible && originalRendererStates[i];
+            renderer.forceRenderingOff = !visible;
         }
 
         if (visionSilhouette != null)
         {
-            visionSilhouette.enabled = detected;
+            visionSilhouette.forceRenderingOff = !detected;
         }
     }
 
