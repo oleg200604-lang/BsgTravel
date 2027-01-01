@@ -15,6 +15,17 @@ public enum Command
 
 public class BattleManagerScr : MonoBehaviour
 {
+    [Header("Fog of War")]
+
+    public Tilemap fogmap;
+
+    public TileBase fogTile;
+
+    [Range(0f, 1f)]
+    public float fogAlpha = 0.55f;
+
+    public BattleVisionScr Vision { get; } =
+        new BattleVisionScr();
     [Header("Map Definitions")]
 
     public List<CellData> cellDefinitions =
@@ -86,43 +97,71 @@ public class BattleManagerScr : MonoBehaviour
     // INITIALIZATION
     // ==================================================
 
-private void Awake()
-{
-    if (rules == null)
+    private void Awake()
     {
-        Debug.LogError(
-            "BattleRules is not assigned!",
-            this
+        if (rules == null)
+        {
+            Debug.LogError(
+                "BattleRules is not assigned!",
+                this
+            );
+
+            enabled = false;
+
+            return;
+        }
+
+        if (tilemap == null)
+        {
+            Debug.LogError(
+                "Tilemap is not assigned!",
+                this
+            );
+
+            enabled = false;
+
+            return;
+        }
+
+        mouseInput = new MouseInput();
+
+        Map.Initialize(
+            tilemap,
+            solidmap,
+            cellDefinitions
         );
 
-        enabled = false;
-        return;
-    }
+        InitializeTeams();
 
-    if (tilemap == null)
-    {
-        Debug.LogError(
-            "Tilemap is not assigned!",
-            this
+        Vision.Initialize(
+            this,
+            fogmap,
+            fogTile,
+            fogAlpha
         );
 
-        enabled = false;
-        return;
+        Map.OnCellChanged += HandleMapChanged;
     }
 
-    mouseInput = new MouseInput();
+    private void Start()
+    {
+        foreach (var unit in Registry.Units)
+        {
+            if (unit.State != null)
+                unit.State.InitializeCharacter();
+        }
 
-    Map.Initialize(
-        tilemap,
-        solidmap,
-        cellDefinitions
-    );
+        Vision.Invalidate();
 
-    InitializeTeams();
+        Vision.Refresh();
+    }
+    private void LateUpdate()
+    {
+        if (battleOver)
+            return;
 
-    Map.OnCellChanged += HandleMapChanged;
-}
-
+        Vision.Refresh();
+    }
     private void InitializeTeams()
     {
         for (int i = 0; i < teams.Count; i++)
@@ -142,6 +181,10 @@ private void Awake()
     {
         if (battleOver)
             return;
+
+        Vision.Invalidate();
+
+        Vision.Refresh();
 
         ChapterReactionScr.RefreshAllZones(this);
     }
@@ -315,12 +358,16 @@ private void Awake()
     }
     private void OnDestroy()
     {
+        Vision.Dispose();
+
         Map.OnCellChanged -= HandleMapChanged;
 
         Map.Clear();
+
         Registry.Clear();
 
         ChapterReactionScr.ReleaseVisualization(this);
+
         foreach (ChapterMoveScr unit in initializedChapters)
         {
             if (unit == null)
@@ -334,6 +381,7 @@ private void Awake()
             if (state != null)
             {
                 state.OnDied -= HandleChapterDeath;
+
                 state.OnCritical -= HandleChapterCritical;
             }
         }
@@ -343,6 +391,7 @@ private void Awake()
         if (mouseInput != null)
         {
             mouseInput.Dispose();
+
             mouseInput = null;
         }
     }

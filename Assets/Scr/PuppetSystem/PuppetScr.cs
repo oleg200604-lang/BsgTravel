@@ -35,6 +35,13 @@ public class PuppetScr : MonoBehaviour
 
     private bool effectiveAiming;
 
+    [Header("Vision")]
+
+    public SpriteRenderer visionSilhouette;
+
+    private SpriteRenderer[] visionRenderers;
+
+    private bool[] originalRendererStates;
 
     [Header("Visual Hierarchy")]
     public Transform visualRoot;
@@ -116,6 +123,64 @@ public class PuppetScr : MonoBehaviour
     // ========================================
     // AUTOMATIC REFERENCES
     // ========================================
+
+    public void InitializeVision()
+    {
+        Transform root =
+            visualRoot != null
+                ? visualRoot
+                : transform;
+
+        visionRenderers =
+            root.GetComponentsInChildren<SpriteRenderer>(
+                true
+            );
+
+        originalRendererStates =
+            new bool[visionRenderers.Length];
+
+        for (int i = 0; i < visionRenderers.Length; i++)
+        {
+            originalRendererStates[i] =
+                visionRenderers[i].enabled;
+        }
+
+        if (visionSilhouette != null)
+            visionSilhouette.enabled = false;
+    }
+
+    public void SetVision(
+    BattleVisionScr.Visibility visibility)
+    {
+        if (visionRenderers == null)
+            InitializeVision();
+
+        bool visible =
+            visibility ==
+            BattleVisionScr.Visibility.Visible;
+
+        bool detected =
+            visibility ==
+            BattleVisionScr.Visibility.Detected;
+
+        for (int i = 0; i < visionRenderers.Length; i++)
+        {
+            SpriteRenderer renderer =
+                visionRenderers[i];
+
+            if (renderer == null ||
+                renderer == visionSilhouette)
+                continue;
+
+            renderer.enabled =
+                visible && originalRendererStates[i];
+        }
+
+        if (visionSilhouette != null)
+        {
+            visionSilhouette.enabled = detected;
+        }
+    }
 
     private void InitializeWalk()
     {

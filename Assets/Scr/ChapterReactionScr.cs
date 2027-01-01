@@ -508,7 +508,7 @@ public class ChapterReactionScr : MonoBehaviour
             activeWeapon == null)
             return 0f;
 
-        return attack.GetObservationRange(
+        return attack.GetAttackRange(
             activeWeapon
         );
     }

@@ -35,19 +35,22 @@ public enum EffectType
     radioSuppression,
     load,
     adrenalin,
-    overloadPermission
+    overloadPermission,
+
+    alternativeVision
 }
 
 [Serializable]
 public class Effect
 {
     public EffectTime effectTime;
+
     public EffectType effectType;
 
     public int effectTimer = 1;
+
     public float effectPower;
 
-    // Runtime data.
     [NonSerialized]
     public ChapterScr source;
 

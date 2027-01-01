@@ -9,11 +9,20 @@ using UnityEngine;
 public class WeaponData : ScriptableObject
 {
     [Header("General")]
+
     public string weaponName;
+
     public WeaponType weaponType;
+
     public WeaponPower[] weaponPower;
 
+    [Header("Observation")]
+
+    [Min(0f)]
+    public float observationRange = 15f;
+
     [Header("Damage")]
+
     [Min(0)]
     public int damage = 5;
 
@@ -27,6 +36,7 @@ public class WeaponData : ScriptableObject
     public int turn;
 
     [Header("Accuracy")]
+
     [Range(0f, 4f)]
     public float accuracy = 1f;
 
@@ -35,33 +45,39 @@ public class WeaponData : ScriptableObject
     [Min(0f)]
     public float debuf = 0.1f;
 
-    [Tooltip("0 = unlimited")]
+    [Tooltip("0 = no weapon-specific limit")]
     [Min(0f)]
     public float maximumRange = 0f;
 
     public bool ignoreEvasion;
 
     [Header("Critical")]
+
     public CriticalSettings critical =
         new CriticalSettings();
 
     [Header("Cover")]
+
     public CoverSettings cover =
         new CoverSettings();
 
     [Header("Reaction")]
+
     public ReactionSettings reaction =
         new ReactionSettings();
 
     [Header("Boost")]
+
     public BoostSettings boost =
         new BoostSettings();
 
     [Header("Electromagnetic")]
+
     public ElectromagneticSettings electromagnetic =
         new ElectromagneticSettings();
 
     [Header("Effects")]
+
     public List<Effect> onHitEffects =
         new List<Effect>();
 
@@ -106,6 +122,7 @@ public class WeaponData : ScriptableObject
             return 0f;
 
         float min = Mathf.Min(range[0], range[1]);
+
         float max = Mathf.Max(range[0], range[1]);
 
         float interference = Mathf.Max(
@@ -118,10 +135,6 @@ public class WeaponData : ScriptableObject
     }
 }
 
-// ======================================================
-// CRITICAL
-// ======================================================
-
 [Serializable]
 public class CriticalSettings
 {
@@ -130,10 +143,6 @@ public class CriticalSettings
     [Min(1f)]
     public float damageMultiplier = 2f;
 }
-
-// ======================================================
-// COVER
-// ======================================================
 
 [Serializable]
 public class CoverSettings
@@ -162,10 +171,6 @@ public class CoverSettings
     public bool stopOnFirstHit = false;
 }
 
-// ======================================================
-// REACTION
-// ======================================================
-
 [Serializable]
 public class ReactionSettings
 {
@@ -190,14 +195,11 @@ public class ReactionSettings
     public float damageMultiplier = 1f;
 
     public bool triggerOnMove = true;
+
     public bool triggerOnAttack = false;
 
     public bool interruptMovement = false;
 }
-
-// ======================================================
-// BOOST
-// ======================================================
 
 [Serializable]
 public class BoostSettings
@@ -223,10 +225,6 @@ public class BoostSettings
     public int stacksConsumed = 1;
 }
 
-// ======================================================
-// ELECTROMAGNETIC
-// ======================================================
-
 [Serializable]
 public class ElectromagneticSettings
 {
@@ -242,10 +240,6 @@ public class ElectromagneticSettings
     [Min(1f)]
     public float criticalHeatingMultiplier = 2f;
 }
-
-// ======================================================
-// ENUMS
-// ======================================================
 
 public enum WeaponPower
 {

@@ -134,8 +134,12 @@ public class ChapterAttackScr : MonoBehaviour
     // ==================================================
     // INITIALIZATION
     // ==================================================
-    public float GetObservationRange(
-    WeaponData weapon)
+    public float GetObservationRange(WeaponData weapon)
+    {
+        return GetAttackRange(weapon);
+    }
+
+    public float GetAttackRange(WeaponData weapon)
     {
         if (battle == null ||
             battle.rules == null ||
@@ -144,7 +148,7 @@ public class ChapterAttackScr : MonoBehaviour
 
         float radius = Mathf.Max(
             0f,
-            maxVisualRadius
+            battle.rules.maxVisualRadius
         );
 
         if (weapon.maximumRange > 0f)
@@ -324,18 +328,12 @@ public class ChapterAttackScr : MonoBehaviour
 
     private bool IsFloor(Vector3Int cell)
     {
-        return battle.Map.HasFloor(cell) &&
-               !battle.Map.IsStaticWall(cell);
+        return battle.Map.HasFloor(cell) && !battle.Map.IsStaticWall(cell);
     }
 
-    private bool IsRayBlocked(
-    Vector3Int cell,
-    bool penetrating)
+    private bool IsRayBlocked(Vector3Int cell, bool penetrating)
     {
-        return battle.Map.IsShotBlocked(
-            cell,
-            penetrating
-        );
+        return battle.Map.IsShotBlocked(cell, penetrating);
     }
 
     // ==================================================
@@ -345,36 +343,26 @@ public class ChapterAttackScr : MonoBehaviour
     private void RefreshOccupiedCells()
     {
         occupiedCells.Clear();
+
         allies.Clear();
 
-        foreach (TeamScr team in battle.teams)
+        if (battle == null)
+            return;
+
+        foreach (var unit in battle.Registry.Units)
         {
-            if (team == null)
+            if (!unit.IsActive ||
+                unit.Movement == moveScr)
                 continue;
 
-            bool alliedTeam =
-                team.chapter.Contains(moveScr);
+            occupiedCells[unit.Cell] =
+                unit.Movement;
 
-            foreach (ChapterMoveScr chapter in team.chapter)
+            if (battle.Registry.IsAlly(
+                    moveScr,
+                    unit.Movement))
             {
-                if (chapter == null ||
-                    chapter == moveScr ||
-                    !chapter.gameObject.activeInHierarchy)
-                    continue;
-
-                ChapterScr state =
-                    chapter.GetComponent<ChapterScr>();
-
-                if (state == null || state.IsDead)
-                    continue;
-
-                Vector3Int cell = chapter.CurrentCell;
-                cell.z = 0;
-
-                occupiedCells[cell] = chapter;
-
-                if (alliedTeam)
-                    allies.Add(chapter);
+                allies.Add(unit.Movement);
             }
         }
     }
@@ -394,28 +382,23 @@ public class ChapterAttackScr : MonoBehaviour
         ) <= weapon.cover.shoulderDistance;
     }
 
-    private bool IsBasicTarget(
-        Vector3Int target,
-        WeaponData weapon)
+    private bool IsBasicTarget(Vector3Int target, WeaponData weapon)
     {
-        if (!IsFloor(target) ||
-            target == moveScr.CurrentCell)
+        if (weapon == null || !IsFloor(target) || target == moveScr.CurrentCell)
             return false;
 
-        if (!occupiedCells.TryGetValue(
-                target,
-                out ChapterMoveScr chapter))
+        if (!battle.Vision.CanDetect(moveScr, target))
             return false;
 
-        if (chapter == null ||
-            IsShoulder(chapter, weapon))
+        if (!occupiedCells.TryGetValue(target, out ChapterMoveScr chapter))
             return false;
 
-        ChapterScr state =
-            chapter.GetComponent<ChapterScr>();
+        if (chapter == null || IsShoulder(chapter, weapon))
+            return false;
 
-        return state != null &&
-               !state.IsDead;
+        ChapterScr state = chapter.GetComponent<ChapterScr>();
+
+        return state != null && !state.IsDead;
     }
 
     // ==================================================
@@ -483,8 +466,8 @@ public class ChapterAttackScr : MonoBehaviour
     }
 
     private bool IsWithinRange(
-     Vector3Int target,
-     WeaponData weapon)
+        Vector3Int target,
+        WeaponData weapon)
     {
         if (weapon == null)
             return false;
@@ -494,8 +477,7 @@ public class ChapterAttackScr : MonoBehaviour
 
         delta.z = 0;
 
-        float radius =
-            GetObservationRange(weapon);
+        float radius = GetAttackRange(weapon);
 
         return delta.sqrMagnitude <=
                radius * radius;
@@ -521,29 +503,17 @@ public class ChapterAttackScr : MonoBehaviour
             weapon.GetRangePenalty(distance)
         );
     }
-    public void FillAttackArea(
-    WeaponData weapon,
-    Dictionary<Vector3Int, float> result,
-    bool reactionMode = false,
-    System.Predicate<Vector3Int> cellFilter = null)
+    public void FillAttackArea(WeaponData weapon, Dictionary<Vector3Int, float> result, bool reactionMode = false, System.Predicate<Vector3Int> cellFilter = null)
     {
         if (result == null)
             return;
 
         result.Clear();
 
-        if (!IsInitialized() ||
-            battle.rules == null ||
-            battle.battleOver ||
-            weapon == null ||
-            chapterScr.IsDead ||
-            chapterScr.IsCritical ||
-            chapterScr.isStan)
+        if (!IsInitialized() || battle.rules == null || battle.battleOver || weapon == null || chapterScr.IsDead ||  chapterScr.IsCritical || chapterScr.isStan)
             return;
 
-        if (reactionMode &&
-            (weapon.reaction == null ||
-             !weapon.reaction.enabled))
+        if (reactionMode && (weapon.reaction == null || !weapon.reaction.enabled))
             return;
 
         // Prepare combat data only once.
@@ -613,7 +583,8 @@ public class ChapterAttackScr : MonoBehaviour
 
                 if (!IsFloor(cell))
                     continue;
-
+                if (!battle.Vision.CanDetect( moveScr, cell))
+                    continue;
                 // Provocation restricts actual targets,
                 // not visualization of empty cells.
 
@@ -1002,11 +973,10 @@ public class ChapterAttackScr : MonoBehaviour
             !IsFloor(target) ||
             !IsWithinRange(target, weapon))
             return null;
+        if (!battle.Vision.CanDetect(moveScr, target))
+            return null;
 
-        occupiedCells.TryGetValue(
-            target,
-            out ChapterMoveScr targetChapter
-        );
+        occupiedCells.TryGetValue(target, out ChapterMoveScr targetChapter);
 
         if (IsShoulder(targetChapter, weapon))
             return null;
